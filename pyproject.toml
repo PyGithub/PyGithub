@@ -29,9 +29,8 @@ requires-python = ">=3.10"
 dynamic = ["version"]
 
 dependencies = [
-  "requests>=2.14.0",
+  "niquests>=3,<4",
   'typing-extensions>=4.5.0; python_version < "3.13"',
-  "urllib3>=1.26.0",
 ]
 
 [project.urls]
