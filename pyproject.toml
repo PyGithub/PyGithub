@@ -43,7 +43,7 @@ Tracker = "https://github.com/pygithub/pygithub/issues"
 [tool.setuptools_scm]
 
 [tool.setuptools]
-packages = ["github", "github.compat"]
+packages = ["github", "github.compat", "github.requestlib"]
 
 [tool.setuptools.package-data]
 github = ["py.typed", "*.pyi"]
