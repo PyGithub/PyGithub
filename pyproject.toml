@@ -29,7 +29,7 @@ requires-python = ">=3.10"
 dynamic = ["version"]
 
 dependencies = [
-  "niquests>=3,<4",
+  "niquests>=3.12,<4",
   'typing-extensions>=4.5.0; python_version < "3.13"',
 ]
 
