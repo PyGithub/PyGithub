@@ -45,7 +45,7 @@ jwt = ["pyjwt[crypto]>=2.4.0"]
 [tool.setuptools_scm]
 
 [tool.setuptools]
-packages = ["github", "github.compat"]
+packages = ["github", "github.compat", "github.requestlib"]
 
 [tool.setuptools.package-data]
 github = ["py.typed", "*.pyi"]

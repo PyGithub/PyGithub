@@ -50,10 +50,9 @@ from tempfile import NamedTemporaryFile
 from unittest import mock
 from unittest.mock import Mock
 
-import niquests.utils
-
 import github
 from github.Auth import Auth, Login
+from github.requestlib import netrc_auth_utils
 
 from . import Framework
 from .GithubIntegration import APP_ID, PRIVATE_KEY, PUBLIC_KEY
@@ -286,7 +285,7 @@ class Authentication(Framework.BasicTestCase):
         self.assertEqual(user.login, "EnricoMi")
 
     def testNetrcAuth(self):
-        niquests.utils.get_netrc_auth.cache_clear()
+        netrc_auth_utils.cache_clear()
         with NamedTemporaryFile("wt", delete=False) as tmp:
             # write temporary netrc file
             tmp.write("machine api.github.com\n")
@@ -304,7 +303,7 @@ class Authentication(Framework.BasicTestCase):
             self.assertEqual(auth.token_type, "Basic")
 
     def testNetrcAuthFails(self):
-        niquests.utils.get_netrc_auth.cache_clear()
+        netrc_auth_utils.cache_clear()
         # provide an empty netrc file to make sure this test does not find one
         with NamedTemporaryFile("wt", delete=False) as tmp:
             tmp.close()
