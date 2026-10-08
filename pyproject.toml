@@ -42,6 +42,7 @@ Tracker = "https://github.com/pygithub/pygithub/issues"
 [project.optional-dependencies]
 encryption = ["pynacl>=1.4.0"]
 jwt = ["pyjwt[crypto]>=2.4.0"]
+niquests = ["niquests>=3.12,<4"]
 
 [tool.setuptools_scm]
 
