@@ -272,7 +272,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
 +        "IssueFieldValue",
          "Items",
          "Reaction",
-         "SecretScanAlertInstance"
+         "RepositoryRule",
 @@ -███,██ +███,██ @@
        "/components/schemas/issue-comment": [
          "IssueComment"
