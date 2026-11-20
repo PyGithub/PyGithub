@@ -198,6 +198,9 @@ return values, consistency), comparing with the prior art from step 1. In additi
 - **Nested objects** get a dedicated class implementing their schema (bootstrap with
   `python scripts/openapi.py create class …`, see the `openapi` skill), listed in the class docstring.
 - `Opt[NamedUser | str]` rather than `NamedUser | Opt[str]`.
+- **No restricted enum values**: flag any new code that restricts a parameter to a hard-coded list of allowed values
+  (`assert state in ["open", "closed"]`, `allowed_states = [...]`, `Literal[...]` checks at runtime). Existing code
+  still does this in places; that is not prior art to follow.
 - **GraphQL-backed methods** follow `Repository.get_discussions`: the caller can pass the GraphQL schema of returned
   objects (`…_graphql_schema: str = "…"`); the fields needed to construct the REST `url` (e.g. `number`) are always
   included so objects can be completed via REST; GraphQL's HTML `url` becomes `html_url`; all arguments of the field
@@ -270,27 +273,23 @@ another release no longer unpickle.
 ## 9. Tests
 
 A behavioural change without a test is not approvable; ask for one and offer help with recording replay data. Check
-against ARCHITECTURE.md "Test Conventions", then verify that **new tests fail without the contribution — for the
-right reason**:
+against ARCHITECTURE.md "Test Conventions".
 
-```bash
-git fetch https://github.com/PyGithub/PyGithub.git \
-  +refs/heads/main:refs/remotes/pygithub/main +refs/pull/<N>/head:refs/remotes/pygithub/pr-<N>
-git worktree add --detach ../pr-<N> pygithub/pr-<N> && cd ../pr-<N>
-<skill dir>/scripts/run-tests-without-fix.sh pygithub/main tests/<Class>.py -k "<newTest1> or <newTest2>"
-git worktree remove ../pr-<N>                                 # afterwards
-```
+**Challenge the tests: would they fail without the fix — for the right reason?** For each new or changed test, work
+out what it would do if the contribution were missing or wrong:
 
-`<skill dir>` is `.claude/skills/review` of the checkout you work from. The script reverts `github/` to the merge base,
-keeps tests and replay data, runs pytest, and restores the PR's code.
+- **Bug fixes**: without the fix, the test must fail with an assertion error or a replay data mismatch (the request no
+  longer matches the recorded one). A test that would still pass does not cover the fix.
+- **New methods, classes or parameters**: without them the test fails only with `AttributeError` / `ImportError` /
+  `TypeError: unexpected keyword argument`, which proves nothing. Ask instead whether a **wrong** implementation would
+  be caught: the new parameter not sent, a wrong attribute returned, a `_useAttributes` branch missing, a wrong URL.
+- Typical misses: asserting `pull.id` instead of the attribute the change affects, asserting only a result's type,
+  replay data that does not contain the new parameter (so the request would match with or without it).
 
-- **Bug fixes**: each new test must fail with an assertion error or a replay data mismatch.
-- **New methods, classes or parameters** fail only with `AttributeError` / `ImportError` / `TypeError: unexpected
-  keyword argument`, which proves nothing. Instead break the implementation temporarily (drop the new parameter from
-  the request body, return a wrong attribute, skip the `_useAttributes` branch, break the URL): the test must then
-  fail. Typical misses: asserting `pull.id` instead of the affected attribute, asserting only a result's type, replay
-  data that does not contain the new parameter.
-- Ask to strengthen tests that pass without the fix or survive a broken implementation.
+Test it where that settles a doubt, and choose how case by case: often reading the assertions against the replay data
+is enough; otherwise check out the PR (in a separate worktree) and run the test with the production change reverted,
+or with a deliberate mistake in the implementation. Say in the review how you checked. Ask the author to strengthen
+tests that would pass without the fix or survive a broken implementation.
 
 In addition: tests asserting response content rely on recorded replay data (see "Ground truth"); new tests sit next
 to related tests in the file; tests that only repeat what `setUp` or another test covers are removed; repo- and

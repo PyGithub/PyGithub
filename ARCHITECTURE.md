@@ -584,7 +584,10 @@ Validation helpers (all imported from `github.GithubObject`):
 | Required, single type          | `assert isinstance(v, SomeType), v`       |
 | Optional (`Opt[T]`)            | `assert is_optional(v, SomeType), v`      |
 | Optional list (`Opt[list[T]]`) | `assert is_optional_list(v, SomeType), v` |
-| Enum string                    | `assert v in ["a", "b"], "msg"`           |
+
+Enum-like string parameters are only checked for their type (`str`), not against a list of allowed values (see
+[Arguments](#arguments)). Some existing methods still assert allowed values (`assert v in ["a", "b"]`); new code must
+not.
 
 Two additional guards are available for branching on `NotSet` inside method bodies (not for assertions):
 
