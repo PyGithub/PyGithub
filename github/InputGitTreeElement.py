@@ -71,7 +71,7 @@ class InputGitTreeElement:
             "mode": self.__mode,
             "type": self.__type,
         }
-        if is_defined(self.__sha):
+        if is_defined(self.__sha) and self.__sha is not None:
             identity["sha"] = self.__sha
         if is_defined(self.__content):
             identity["content"] = self.__content
