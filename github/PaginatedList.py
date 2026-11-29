@@ -360,8 +360,8 @@ class PaginatedList(PaginatedListBase[T]):
             # update totalCount
             if lastUrl:
                 self.__totalCount = int(Requester.get_parameters_of_url(lastUrl)["page"][0])
-            elif data and "total_count" in data:
-                self.__totalCount = data["total_count"]
+            elif data and self.__total_count_item in data:
+                self.__totalCount = data[self.__total_count_item]
             elif data:
                 if isinstance(data, dict):
                     data = data[self.__list_item]
@@ -591,7 +591,7 @@ class PaginatedList(PaginatedListBase[T]):
         )
 
         if self.__list_item in data:
-            self.__totalCount = data.get("total_count")
+            self.__totalCount = data.get(self.__total_count_item)
             if "incomplete_results" in data:
                 self.__incomplete_results = data.get("incomplete_results")
             data = data[self.__list_item]

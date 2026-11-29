@@ -47,6 +47,7 @@
 ################################################################################
 
 import pickle
+import unittest
 from datetime import datetime, timezone
 from unittest import mock
 
@@ -1016,3 +1017,27 @@ class PaginatedList(Framework.TestCase):
 
         # accessing totalCount before iterating the PaginatedList triggers another request
         self.assertEqual(repo.get_discussions("id number").totalCount, 65)
+
+
+class PaginatedListTotalCountItem(unittest.TestCase):
+    def make_list(self, requester):
+        return PaginatedListImpl(
+            github.Rate.Rate,
+            requester,
+            firstUrl="https://api.github.com/repos/o/r/commits/sha/files",
+            list_item="files",
+            total_count_item="total_files",
+        )
+
+    def test_total_count_from_fetch_first_element(self):
+        requester = mock.Mock(per_page=30)
+        requester.requestJsonAndCheck.return_value = ({}, {"files": [{"limit": 1}], "total_files": 5})
+        self.assertEqual(self.make_list(requester).totalCount, 5)
+
+    def test_total_count_from_get_page(self):
+        requester = mock.Mock(per_page=30)
+        requester.requestJsonAndCheck.return_value = ({}, {"files": [{"limit": 1}], "total_files": 5})
+        paginated_list = self.make_list(requester)
+        paginated_list.get_page(0)
+        self.assertEqual(requester.requestJsonAndCheck.call_count, 1)
+        self.assertEqual(paginated_list.totalCount, 5)
