@@ -391,7 +391,7 @@ class Requester:
     __seconds_between_requests: float | None
     __seconds_between_writes: float | None
     # Defaults also apply to requesters restored from older pickles.
-    __processing_202_wait_time: float = Consts.DEFAULT_PROCESSING_202_WAIT_TIME
+    __processing_202_wait_time: float | None = None
     __processing_202_max_retries: int | None = Consts.DEFAULT_PROCESSING_202_MAX_RETRIES
 
     # keep arguments in-sync with github.MainClass and GithubIntegration
@@ -409,7 +409,7 @@ class Requester:
         seconds_between_writes: float | None = None,
         lazy: bool = False,
         api_version: str | None = None,
-        processing_202_wait_time: float = Consts.DEFAULT_PROCESSING_202_WAIT_TIME,
+        processing_202_wait_time: float | None = None,
         processing_202_max_retries: int | None = Consts.DEFAULT_PROCESSING_202_MAX_RETRIES,
     ):
         self._initializeDebugFeature()
@@ -432,7 +432,9 @@ class Requester:
         self.__pool_size = pool_size
         self.__seconds_between_requests = seconds_between_requests
         self.__seconds_between_writes = seconds_between_writes
-        if not math.isfinite(processing_202_wait_time) or processing_202_wait_time < 0:
+        if processing_202_wait_time is not None and (
+            not math.isfinite(processing_202_wait_time) or processing_202_wait_time < 0
+        ):
             raise ValueError("processing_202_wait_time must be finite and non-negative")
         if processing_202_max_retries is not None and (
             not isinstance(processing_202_max_retries, int) or processing_202_max_retries < 0
@@ -1347,96 +1349,81 @@ class Requester:
         stream: bool = False,
         follow_302_redirect: bool = False,
     ) -> tuple[int, dict[str, Any], str | object]:
-        # An unlimited run of 202 responses must not consume the Python call stack.
-        while True:
-            status, responseHeaders, output = self.__requestRawOnce(
-                cnx, verb, url, requestHeaders, input, stream=stream
-            )
-            if status != 202 or verb not in ("GET", "HEAD"):
-                break
-            if retries_202 == 0:
-                break
-            if retries_202 is not None:
-                retries_202 -= 1
-            time.sleep(self.__processing_202_wait_time)
-
-        if status == 301 and "location" in responseHeaders:
-            location = responseHeaders["location"]
-            o = urllib.parse.urlparse(location)
-            if o.scheme != self.__scheme:
-                raise RuntimeError(
-                    f"Github server redirected from {self.__scheme} protocol to {o.scheme}, "
-                    f"please correct your Github server URL via base_url: Github(base_url=...)"
-                )
-            if o.hostname != self.__hostname:
-                raise RuntimeError(
-                    f"Github server redirected from host {self.__hostname} to {o.hostname}, "
-                    f"please correct your Github server URL via base_url: Github(base_url=...)"
-                )
-            # follow the full location, including its query string (e.g. parameters of a paginated list)
-            path = self.__makeAbsoluteUrl(location)
-            if path == url:
-                port = ":" + str(self.__port) if self.__port is not None else ""
-                requested_location = f"{self.__scheme}://{self.__hostname}{port}{url}"
-                if location == requested_location:
-                    # following this redirection would request the same location again, endlessly
-                    raise RuntimeError(
-                        f"Github server redirected {requested_location} to itself, "
-                        f"stopped following this recursive redirection"
-                    )
-                raise RuntimeError(
-                    f"Requested {requested_location} but server redirected to {location}, "
-                    f"you may need to correct your Github server URL "
-                    f"via base_url: Github(base_url=...)"
-                )
-            if self._logger.isEnabledFor(logging.INFO):
-                self._logger.info(f"Following Github server redirection from {url} to {path}")
-            return self.__requestRaw(cnx, verb, path, requestHeaders, input, retries_202, stream=stream)
-        if status == 302 and follow_302_redirect and "location" in responseHeaders:
-            location = responseHeaders["location"]
-            o = urllib.parse.urlparse(location)
-            cnx = self.__customConnection(location)
-            path = self.__makeAbsoluteUrl(location)
-            if self._logger.isEnabledFor(logging.DEBUG):
-                self._logger.debug(f"Following Github server redirection (302) from {url} to {path}")
-            # remove auth to not leak authentication to redirection location
-            if o.hostname != self.__hostname:
-                requestHeaders = {k: v for k, v in requestHeaders.items() if k != "Authorization"}
-            return self.__requestRaw(
-                cnx, verb, path, requestHeaders, input, retries_202, stream=stream, follow_302_redirect=True
-            )
-        return status, responseHeaders, output
-
-    def __requestRawOnce(
-        self,
-        cnx: HTTPRequestsConnectionClass | HTTPSRequestsConnectionClass | None,
-        verb: str,
-        url: str,
-        requestHeaders: dict[str, str],
-        input: Any | None,
-        stream: bool = False,
-    ) -> tuple[int, dict[str, Any], str | object]:
         self.__deferRequest(verb)
 
         try:
-            if cnx is None:
-                cnx = self.__createConnection()
-            cnx.request(verb, url, input, requestHeaders, stream)
-            response = cnx.getresponse()
-            output = response if stream else response.read()
-            status = response.status
-            responseHeaders = {k.lower(): v for k, v in response.getheaders()}
+            while True:
+                connection = self.__createConnection() if cnx is None else cnx
+                connection.request(verb, url, input, requestHeaders, stream)
+                response = connection.getresponse()
+                output = response if stream else response.read()
+                status = response.status
+                responseHeaders = {k.lower(): v for k, v in response.getheaders()}
 
-            if input:
-                if isinstance(input, IOBase):
-                    input.close()
+                if input:
+                    if isinstance(input, IOBase):
+                        input.close()
 
-            self.__log(verb, url, requestHeaders, input, status, responseHeaders, output)
+                self.__log(verb, url, requestHeaders, input, status, responseHeaders, output)
 
-            if stream and status == 202 and verb in ("GET", "HEAD"):
-                # Consume discarded processing responses to release their connections.
-                response.read()
+                if status != 202 or verb not in ("GET", "HEAD"):
+                    break
+                if stream:
+                    # The caller never receives the body of a processing response.
+                    response.read()
+                if retries_202 == 0:
+                    break
+                if retries_202 is not None:
+                    retries_202 -= 1
+                wait_time = self.__processing_202_wait_time
+                time.sleep(Consts.PROCESSING_202_WAIT_TIME if wait_time is None else wait_time)
+                self.__deferRequest(verb)
 
+            if status == 301 and "location" in responseHeaders:
+                location = responseHeaders["location"]
+                o = urllib.parse.urlparse(location)
+                if o.scheme != self.__scheme:
+                    raise RuntimeError(
+                        f"Github server redirected from {self.__scheme} protocol to {o.scheme}, "
+                        f"please correct your Github server URL via base_url: Github(base_url=...)"
+                    )
+                if o.hostname != self.__hostname:
+                    raise RuntimeError(
+                        f"Github server redirected from host {self.__hostname} to {o.hostname}, "
+                        f"please correct your Github server URL via base_url: Github(base_url=...)"
+                    )
+                # follow the full location, including its query string (e.g. parameters of a paginated list)
+                path = self.__makeAbsoluteUrl(location)
+                if path == url:
+                    port = ":" + str(self.__port) if self.__port is not None else ""
+                    requested_location = f"{self.__scheme}://{self.__hostname}{port}{url}"
+                    if location == requested_location:
+                        # following this redirection would request the same location again, endlessly
+                        raise RuntimeError(
+                            f"Github server redirected {requested_location} to itself, "
+                            f"stopped following this recursive redirection"
+                        )
+                    raise RuntimeError(
+                        f"Requested {requested_location} but server redirected to {location}, "
+                        f"you may need to correct your Github server URL "
+                        f"via base_url: Github(base_url=...)"
+                    )
+                if self._logger.isEnabledFor(logging.INFO):
+                    self._logger.info(f"Following Github server redirection from {url} to {path}")
+                return self.__requestRaw(cnx, verb, path, requestHeaders, input, retries_202, stream=stream)
+            if status == 302 and follow_302_redirect and "location" in responseHeaders:
+                location = responseHeaders["location"]
+                o = urllib.parse.urlparse(location)
+                cnx = self.__customConnection(location)
+                path = self.__makeAbsoluteUrl(location)
+                if self._logger.isEnabledFor(logging.DEBUG):
+                    self._logger.debug(f"Following Github server redirection (302) from {url} to {path}")
+                # remove auth to not leak authentication to redirection location
+                if o.hostname != self.__hostname:
+                    requestHeaders = {k: v for k, v in requestHeaders.items() if k != "Authorization"}
+                return self.__requestRaw(
+                    cnx, verb, path, requestHeaders, input, retries_202, stream=stream, follow_302_redirect=True
+                )
             return status, responseHeaders, output
         finally:
             # we record the time of this request after it finished

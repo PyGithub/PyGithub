@@ -86,6 +86,30 @@ class Requester(Framework.TestCase):
                     self.assertEqual(raised.exception.headers[key], value)
                 self.assertRate(gh.current_rate_limits.resources.core, 5000, 1, 4999, 1700000000)
 
+    def testAcceptedWaitTimeReadsLegacyConstantUnlessConfigured(self):
+        accepted = mock.Mock(status=202)
+        accepted.getheaders.return_value = []
+        accepted.read.return_value = ""
+        success = mock.Mock(status=200)
+        success.getheaders.return_value = []
+        success.read.return_value = "{}"
+        for options, patched_wait, expected_wait in [
+            ({}, 0, 0),
+            ({"processing_202_wait_time": 2}, 0, 2),
+            ({"processing_202_wait_time": 0}, 1, 0),
+        ]:
+            with (
+                self.subTest(options=options, patched_wait=patched_wait),
+                github.Github(seconds_between_requests=0, **options) as gh,
+                mock.patch.object(Consts, "PROCESSING_202_WAIT_TIME", patched_wait),
+                mock.patch("github.Requester.time.sleep") as sleep,
+            ):
+                connection = mock.Mock(host="api.github.com")
+                connection.getresponse.side_effect = [accepted, success]
+                status, _, _ = gh.requester.requestJson("GET", "/stats", cnx=connection)
+                self.assertEqual(status, 200)
+                sleep.assert_called_once_with(expected_wait)
+
     def testAcceptedRetryLimitSurvivesRedirect(self):
         accepted = mock.Mock(status=202)
         accepted.getheaders.return_value = []
@@ -1148,6 +1172,52 @@ class RequesterThrottled(RequesterThrottleTestCase):
         self.setSecondsBetweenRequests(1.0)
         self.setSecondsBetweenWrites(3.0)
         super().setUp()
+
+    def testShouldDeferOnlyBetweenLogicalRequests(self):
+        accepted = mock.Mock(status=202)
+        accepted.getheaders.return_value = []
+        accepted.read.return_value = ""
+        redirect = mock.Mock(status=301)
+        redirect.getheaders.return_value = [("Location", "https://api.github.com/new")]
+        redirect.read.return_value = ""
+        success = mock.Mock(status=200)
+        success.getheaders.return_value = []
+
+        def read_success():
+            self.sleep(0.5)
+            return "{}"
+
+        success.read.side_effect = read_success
+        for verb, first_response, follow_up_path in [
+            ("GET", accepted, "/old"),
+            ("HEAD", accepted, "/old"),
+            ("GET", redirect, "/new"),
+        ]:
+            with (
+                self.subTest(verb=verb, status=first_response.status),
+                github.Github() as gh,
+                mock.patch.object(Consts, "PROCESSING_202_WAIT_TIME", 0),
+                self.mock_sleep(),
+            ):
+                start = self.now()
+                requests = []
+
+                def record_request(method, path, *_):
+                    requests.append((method, path, (self.now() - start).total_seconds()))
+
+                connection = mock.Mock(host="api.github.com")
+                connection.request.side_effect = record_request
+                connection.getresponse.side_effect = [first_response, success, success]
+
+                status, _, _ = gh.requester.requestJson(verb, "/old", cnx=connection)
+                self.assertEqual(status, 200)
+                status, _, _ = gh.requester.requestJson("GET", "/other", cnx=connection)
+                self.assertEqual(status, 200)
+
+                self.assertEqual(
+                    requests,
+                    [(verb, "/old", 0), (verb, follow_up_path, 0), ("GET", "/other", 0.75)],
+                )
 
     def testShouldDeferRequests(self):
         with self.mock_sleep() as sleep_mock:

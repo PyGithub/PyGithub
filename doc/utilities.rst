@@ -28,8 +28,11 @@ Error Handling
 .. automodule:: github.GithubException
 
 GitHub can return HTTP 202 while it computes a result, such as repository statistics.
-For GET and HEAD requests, PyGithub waits two seconds before retrying. By default it
-keeps polling until GitHub returns a different status.
+By default, PyGithub polls GET and HEAD requests until GitHub returns a different
+status. If no wait time is set, each retry uses the current value of
+``github.Consts.PROCESSING_202_WAIT_TIME``, which defaults to two seconds.
+Setting the wait time to zero allows an immediate retry. The usual request
+interval still applies to the next independent request.
 
 Set ``processing_202_wait_time`` (seconds) and ``processing_202_max_retries`` on
 ``Github`` or ``GithubIntegration`` to change this behavior. For example,
