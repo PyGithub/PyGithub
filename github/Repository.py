@@ -1772,7 +1772,7 @@ class Repository(CompletableGithubObject):
         headers, data = self._requester.requestJsonAndCheck("POST", f"{self.url}/keys", input=post_parameters)
         return github.RepositoryKey.RepositoryKey(self._requester, headers, data, completed=True)
 
-    def create_label(self, name: str, color: str, description: Opt[str] = NotSet) -> Label:
+    def create_label(self, name: str, color: Opt[str] = NotSet, description: Opt[str] = NotSet) -> Label:
         """
         :calls: `POST /repos/{owner}/{repo}/labels <https://docs.github.com/en/rest/reference/issues#labels>`_
         :param name: string
@@ -1781,14 +1781,9 @@ class Repository(CompletableGithubObject):
         :rtype: :class:`github.Label.Label`
         """
         assert isinstance(name, str), name
-        assert isinstance(color, str), color
+        assert is_optional(color, str), color
         assert is_optional(description, str), description
-        post_parameters = {
-            "name": name,
-            "color": color,
-        }
-        if is_defined(description):
-            post_parameters["description"] = description
+        post_parameters = NotSet.remove_unset_items({"name": name, "color": color, "description": description})
         headers, data = self._requester.requestJsonAndCheck(
             "POST",
             f"{self.url}/labels",

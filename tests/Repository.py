@@ -426,6 +426,11 @@ class Repository(Framework.TestCase):
             "https://api.github.com/repos/PyGithub/PyGithub/labels/Label+with+silly+name+%25+%2A+%2B+created+by+PyGithub",
         )
 
+    def testCreateLabelWithoutColor(self):
+        with mock.patch.object(self.repo.requester, "requestJsonAndCheck", return_value=({}, {})) as request:
+            self.repo.create_label("triage", description="Needs review")
+        self.assertEqual(request.call_args.kwargs["input"], {"name": "triage", "description": "Needs review"})
+
     def testGetLabel(self):
         label = self.repo.get_label("Label with silly name % * + created by PyGithub")
         self.assertEqual(label.color, "00ff00")
