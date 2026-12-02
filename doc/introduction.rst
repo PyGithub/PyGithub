@@ -59,6 +59,31 @@ for connecting to the Github API. The former is the default dependency, the latt
 
 You can also clone it on `Github <http://github.com/PyGithub/PyGithub>`__.
 
+Async support
+~~~~~~~~~~~~~
+
+PyGithub with full async support can be installed via::
+
+    pip install PyGithub-asyncio
+
+Then use the ``githubasyncio`` package::
+
+    import asyncio
+    from githubasyncio import Auth, Github
+
+    async def main():
+        auth = Auth.Token("access_token")
+        g = Github(auth=auth)
+
+        async for repo in (await g.get_user()).get_repos():
+            print(await repo.name)
+
+        await g.close()
+
+    asyncio.run(main())
+
+See :doc:`async` for details on what becomes awaitable and how iteration works.
+
 Licensing
 ---------
 
