@@ -60,6 +60,22 @@ Get list of code scanning alerts
         Sensitive data (password) is used in a hashing algorithm (SHA1) that is insecure⤶
         for password hashing, since it is not a computationally expensive hash function.
 
+Read an annotated tag's message
+-------------------------------
+
+Look up the tag reference by name, then pass the SHA of the tag object to
+``get_git_tag()``. A lightweight tag points directly to its target and has
+no tag message.
+
+.. code-block:: python
+
+    >>> repo = g.get_repo("PyGithub/PyGithub")
+    >>> ref = repo.get_git_ref("tags/v2.1.0.post0")
+    >>> ref.object.type
+    'tag'
+    >>> print(repo.get_git_tag(ref.object.sha).message.rstrip())
+    Releasing v2.1.0 after release pipeline fix
+
 Get all the labels of the repository
 ------------------------------------
 
