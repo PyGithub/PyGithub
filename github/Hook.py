@@ -186,8 +186,7 @@ class Hook(CompletableGithubObject):
         assert is_optional_list(add_events, str), add_events
         assert is_optional_list(remove_events, str), remove_events
         assert is_optional(active, bool), active
-        url = self.url
-        if is_defined(name) and url.removeprefix(self.requester.base_url.rstrip("/")).startswith("/repos/"):
+        if is_defined(name) and self.url.startswith(f"{self.requester.base_url.rstrip('/')}/repos/"):
             warnings.warn("Argument name is deprecated", category=DeprecationWarning)
 
         post_parameters = NotSet.remove_unset_items(
@@ -201,7 +200,7 @@ class Hook(CompletableGithubObject):
             }
         )
 
-        headers, data = self._requester.requestJsonAndCheck("PATCH", url, input=post_parameters)
+        headers, data = self._requester.requestJsonAndCheck("PATCH", self.url, input=post_parameters)
         self._useAttributes(data)
         self._set_complete()
 
