@@ -101,7 +101,7 @@ class Workflow(CompletableGithubObject):
         """
         :calls: `POST /repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches <https://docs.github.com/en/rest/reference/actions#create-a-workflow-dispatch-event>`_
         """
-        assert isinstance(ref, github.Branch.Branch) or isinstance(ref, github.Tag.Tag) or isinstance(ref, str), ref
+        assert isinstance(ref, (github.Branch.Branch, github.Tag.Tag, str)), ref
         assert inputs is NotSet or isinstance(inputs, dict), inputs
         if isinstance(ref, github.Branch.Branch):
             ref = ref.name
