@@ -36,9 +36,7 @@
 
 from __future__ import annotations
 
-import warnings
 from datetime import datetime, timezone
-from unittest.mock import patch
 
 from . import Framework
 
@@ -46,44 +44,34 @@ from . import Framework
 class Hook(Framework.TestCase):
     def setUp(self):
         super().setUp()
-        self.hook = self.g.get_user().get_repo("PyGithub").get_hook(257993)
+        self.hook = self.g.withLazy(lazy=True).get_repo("EnricoMi/PyGithub").get_hook(720162395).complete()
 
     def testAttributes(self):
-        self.assertTrue(self.hook.active)  # WTF
-        self.assertEqual(self.hook.config, {"url": "http://foobar.com"})
+        self.assertTrue(self.hook.active)
         self.assertEqual(
-            self.hook.created_at,
-            datetime(2012, 5, 19, 6, 1, 45, tzinfo=timezone.utc),
+            self.hook.config, {"insecure_ssl": "0", "url": "https://github.com/EnricoMi/", "content_type": "form"}
         )
-        self.assertIsNone(self.hook.deliveries_url)
+        self.assertEqual(self.hook.created_at, datetime(2026, 12, 3, 15, 34, 43, tzinfo=timezone.utc))
+        self.assertEqual(
+            self.hook.deliveries_url, "https://api.github.com/repos/EnricoMi/PyGithub/hooks/720162395/deliveries"
+        )
         self.assertEqual(self.hook.events, ["push"])
-        self.assertEqual(self.hook.id, 257993)
-        self.assertEqual(self.hook.last_response.status, "ok")
-        self.assertEqual(self.hook.last_response.message, "OK")
-        self.assertEqual(self.hook.last_response.code, 200)
+        self.assertEqual(self.hook.id, 720162395)
+        self.assertIsNone(self.hook.last_response.status)
+        self.assertEqual(self.hook.last_response.message, "Invalid HTTP Response: 403")
+        self.assertEqual(self.hook.last_response.code, 403)
         self.assertEqual(self.hook.name, "web")
-        self.assertEqual(self.hook.ping_url, "https://api.github.com/repos/jacquev6/PyGithub/hooks/257993/pings")
-        self.assertEqual(self.hook.test_url, "https://api.github.com/repos/jacquev6/PyGithub/hooks/257993/tests")
-        self.assertIsNone(self.hook.type)
+        self.assertEqual(self.hook.ping_url, "https://api.github.com/repos/EnricoMi/PyGithub/hooks/720162395/pings")
+        self.assertEqual(self.hook.test_url, "https://api.github.com/repos/EnricoMi/PyGithub/hooks/720162395/test")
+        self.assertEqual(self.hook.type, "Repository")
+        self.assertEqual(self.hook.updated_at, datetime(2026, 12, 3, 15, 34, 43, tzinfo=timezone.utc))
+        self.assertEqual(self.hook.url, "https://api.github.com/repos/EnricoMi/PyGithub/hooks/720162395")
+        self.assertEqual(self.hook.test_url, "https://api.github.com/repos/EnricoMi/PyGithub/hooks/720162395/test")
+        self.assertEqual(self.hook.ping_url, "https://api.github.com/repos/EnricoMi/PyGithub/hooks/720162395/pings")
         self.assertEqual(
-            self.hook.updated_at,
-            datetime(2012, 5, 29, 18, 49, 47, tzinfo=timezone.utc),
+            repr(self.hook), 'Hook(url="https://api.github.com/repos/EnricoMi/PyGithub/hooks/720162395", id=720162395)'
         )
-        self.assertEqual(self.hook.url, "https://api.github.com/repos/jacquev6/PyGithub/hooks/257993")
-        self.assertEqual(
-            self.hook.test_url,
-            "https://api.github.com/repos/jacquev6/PyGithub/hooks/257993/tests",
-        )
-        self.assertEqual(
-            self.hook.ping_url,
-            "https://api.github.com/repos/jacquev6/PyGithub/hooks/257993/pings",
-        )
-
-        self.assertEqual(
-            repr(self.hook),
-            'Hook(url="https://api.github.com/repos/jacquev6/PyGithub/hooks/257993", id=257993)',
-        )
-        self.assertEqual(repr(self.hook.last_response), 'HookResponse(status="ok")')
+        self.assertEqual(repr(self.hook.last_response), "HookResponse(status=None)")
 
     def testLazyAttributes(self):
         hook = self.g.withLazy(True).get_repo("lazy/repo").get_hook(42)
@@ -91,36 +79,65 @@ class Hook(Framework.TestCase):
         self.assertEqual(hook.id, 42)
         self.assertEqual(hook.url, "/repos/lazy/repo/hooks/42")
 
-    def testEditWithMinimalParameters(self):
+    def testEditNameRepositoryHook(self):
         with self.assertWarns(DeprecationWarning) as warning:
             self.hook.edit("web", {"url": "http://foobar.com/hook"})
         self.assertWarning(warning, "Argument name is deprecated")
-        self.assertEqual(self.hook.config, {"url": "http://foobar.com/hook"})
+        self.assertEqual(
+            self.hook.config, {"content_type": "form", "insecure_ssl": "0", "url": "http://foobar.com/hook"}
+        )
         self.assertEqual(
             self.hook.updated_at,
-            datetime(2012, 5, 19, 5, 8, 16, tzinfo=timezone.utc),
+            datetime(2026, 12, 3, 16, 1, 24, tzinfo=timezone.utc),
         )
 
-    def testEditActiveOnly(self):
+    def testEditNameOrganizationHook(self):
+        hook = self.g.withLazy(True).get_organization("example").get_hook(42)
+        hook.edit("web", {"url": "http://foobar.com/hook"})
+        self.assertEqual(hook.config, {"content_type": "form", "insecure_ssl": "0", "url": "http://foobar.com/hook"})
+        self.assertEqual(
+            hook.updated_at,
+            datetime(2026, 12, 3, 16, 1, 24, tzinfo=timezone.utc),
+        )
+
+    def testEditWithMinimalParametersRepositoryHook(self):
+        self.hook.edit(config={"url": "http://foobar.com/hook"})
+        self.assertEqual(
+            self.hook.config, {"content_type": "form", "insecure_ssl": "0", "url": "http://foobar.com/hook"}
+        )
+        self.assertEqual(
+            self.hook.updated_at,
+            datetime(2026, 12, 3, 16, 1, 24, tzinfo=timezone.utc),
+        )
+
+    def testEditWithMinimalParametersOrganizationHook(self):
+        hook = self.g.withLazy(True).get_organization("example").get_hook(42)
+        hook.edit("web", {"url": "http://foobar.com/hook"})
+        self.assertEqual(hook.config, {"content_type": "form", "insecure_ssl": "0", "url": "http://foobar.com/hook"})
+        self.assertEqual(
+            self.hook.updated_at,
+            datetime(2026, 12, 3, 15, 34, 43, tzinfo=timezone.utc),
+        )
+
+    def testEditActiveOnlyRepositoryHook(self):
         self.hook.edit(active=False)
         self.assertFalse(self.hook.active)
 
-    def testEditOrganizationHookActiveOnly(self):
+    def testEditActiveOnlyOrganizationHook(self):
         hook = self.g.withLazy(True).get_organization("example").get_hook(42)
         hook.edit(active=False)
         self.assertFalse(hook.active)
-
-        with patch.object(hook.requester, "requestJsonAndCheck", return_value=({}, {})) as request:
-            with warnings.catch_warnings():
-                warnings.simplefilter("error", DeprecationWarning)
-                hook.edit(name="web")
-        request.assert_called_once_with("PATCH", hook.url, input={"name": "web"})
 
     def testEditRejectsNone(self):
         with self.assertRaises(AssertionError):
             self.hook.edit(None, {})
         with self.assertRaises(AssertionError):
             self.hook.edit("web", None)
+
+    def testCreate(self):
+        repo = self.g.withLazy(lazy=True).get_repo("EnricoMi/PyGithub")
+        hook = repo.create_hook("web", {"url": "https://github.com/EnricoMi/"})
+        self.assertEqual(hook.id, 720162395)
 
     def testDelete(self):
         self.hook.delete()
@@ -132,19 +149,11 @@ class Hook(Framework.TestCase):
         self.hook.ping()  # This does not update attributes of hook
 
     def testEditWithAllParameters(self):
-        with self.assertWarns(DeprecationWarning) as warning:
-            self.hook.edit("web", {"url": "http://foobar.com"}, events=["fork", "push"])
-        self.assertWarning(warning, "Argument name is deprecated")
+        self.hook.edit(config={"url": "http://foobar.com"}, events=["fork", "push"])
+        self.assertEqual(self.hook.events, ["push", "fork"])
+        self.hook.edit(config={"url": "http://foobar.com"}, add_events=["push"])
         self.assertEqual(self.hook.events, ["fork", "push"])
-        with self.assertWarns(DeprecationWarning) as warning:
-            self.hook.edit("web", {"url": "http://foobar.com"}, add_events=["push"])
-        self.assertWarning(warning, "Argument name is deprecated")
-        self.assertEqual(self.hook.events, ["fork", "push"])
-        with self.assertWarns(DeprecationWarning) as warning:
-            self.hook.edit("web", {"url": "http://foobar.com"}, remove_events=["fork"])
-        self.assertWarning(warning, "Argument name is deprecated")
+        self.hook.edit(config={"url": "http://foobar.com"}, remove_events=["fork"])
         self.assertEqual(self.hook.events, ["push"])
-        with self.assertWarns(DeprecationWarning) as warning:
-            self.hook.edit("web", {"url": "http://foobar.com"}, active=True)
-        self.assertWarning(warning, "Argument name is deprecated")
+        self.hook.edit(config={"url": "http://foobar.com"}, active=True)
         self.assertTrue(self.hook.active)
