@@ -30,6 +30,7 @@
 ################################################################################
 
 
+import io
 import itertools
 
 import pytest
@@ -189,3 +190,24 @@ def testReplayChecksRequestHeaders(tmp_path, recorded, sent, matches):
     with Framework._vcr.use_cassette(str(path)) as cassette:
         actual = Request("GET", request["uri"], None, dict(sent))
         assert cassette.can_play_response_for(actual) is matches
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        # uploads reach the serializer as file-like objects, chunked bodies as iterators
+        (lambda: io.BytesIO(b"\xff\x00binary upload"), b"\xff\x00binary upload"),
+        (lambda: io.BytesIO(b"text upload"), "text upload"),
+        (lambda: iter([b"chunk1", b"chunk2"]), "chunk1chunk2"),
+        (lambda: b"PK\x03\x04\xff'\"\n\x00", b"PK\x03\x04\xff'\"\n\x00"),
+    ],
+)
+def testRecordRequestBody(body, expected):
+    cassette_dict = _cassette_dict("https", "response body")
+    uri = cassette_dict["interactions"][0]["request"]["uri"]
+    cassette_dict["interactions"][0]["request"] = Request("POST", uri, body(), {})._to_dict()
+
+    serialized = VcrSerializer.serialize(cassette_dict)
+
+    assert "object at 0x" not in serialized
+    assert VcrSerializer.deserialize(serialized)["interactions"][0]["request"]["body"] == expected

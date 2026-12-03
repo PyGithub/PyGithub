@@ -65,7 +65,6 @@ import contextlib
 import functools
 import json
 import os
-import re
 import traceback
 import unittest
 import warnings
@@ -177,13 +176,6 @@ class OrderedVCR(vcr.VCR):
 def request_body(request, recorded):
     actual_body = read_body(request) or b""
     recorded_body = read_body(recorded) or b""
-    # Legacy upload records contain only the file object's repr, not its bytes.
-    # Keep the old exemption only for those records, not for recorded payloads.
-    if re.fullmatch(
-        rb"<(?:_io\.BufferedReader name=.+|tests\.GitRelease\.FileLikeStub object at 0x[0-9a-fA-F]+)>",
-        recorded_body,
-    ):
-        return
     try:
         # Normalize key order and whitespace, but keep types distinct (true != 1 != 1.0),
         # which comparing the decoded values with == would not.
