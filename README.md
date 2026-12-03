@@ -21,6 +21,16 @@ This library enables you to manage [GitHub] resources such as repositories, user
 pip install PyGithub
 ```
 
+PyGithub uses [requests] to communicate with the [GitHub REST API]. It also works with [niquests], which takes precedence
+once installed. You can install [niquests] along with PyGithub as:
+
+```bash
+pip install PyGithub[niquests]
+```
+
+[requests]: https://pypi.org/project/requests/
+[niquests]: https://pypi.org/project/niquests/
+
 ## Simple Demo
 
 ```python

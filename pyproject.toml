@@ -30,9 +30,10 @@ dynamic = ["version"]
 
 dependencies = [
   "pynacl>=1.4.0",
-  "niquests>=3.12,<4",
+  "requests>=2.14.0",
   "pyjwt[crypto]>=2.4.0",
   'typing-extensions>=4.5.0; python_version < "3.13"',
+  "urllib3>=1.26.0",
 ]
 
 [project.urls]
@@ -40,10 +41,13 @@ Documentation = "https://pygithub.readthedocs.io/en/stable/"
 Source = "https://github.com/pygithub/pygithub"
 Tracker = "https://github.com/pygithub/pygithub/issues"
 
+[project.optional-dependencies]
+niquests = ["niquests>=3.12,<4"]
+
 [tool.setuptools_scm]
 
 [tool.setuptools]
-packages = ["github", "github.compat"]
+packages = ["github", "github.compat", "github.requestlib"]
 
 [tool.setuptools.package-data]
 github = ["py.typed", "*.pyi"]
