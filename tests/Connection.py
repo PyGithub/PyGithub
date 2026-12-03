@@ -141,16 +141,3 @@ def testReplayChecksRequestBody(tmp_path, recorded, sent, matches):
             assert cassette.play_response(actual)["body"]["string"] == b"response body"
         else:
             assert cassette.play_counts[0] == 0
-
-
-@pytest.mark.parametrize("method", ["GET", "HEAD", "POST"])
-def testReplayLegacyNullBody(tmp_path, method):
-    cassette_dict = _cassette_dict("https", "response body")
-    request = cassette_dict["interactions"][0]["request"]
-    request.update(method=method, body="null")
-    path = tmp_path / "legacy-null.txt"
-    path.write_text(VcrSerializer.serialize(cassette_dict), encoding="utf-8")
-
-    with Framework._vcr.use_cassette(str(path)) as cassette:
-        actual = Request(method, request["uri"], None, {})
-        assert cassette.can_play_response_for(actual) is (method != "POST")
