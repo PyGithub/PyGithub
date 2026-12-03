@@ -196,6 +196,34 @@ def request_body(request, recorded):
     assert actual_value == recorded_value, f"Request body differs: {actual_value!r} != {recorded_value!r}"
 
 
+# Headers added by requests / niquests below PyGithub, which are not part of what PyGithub sends.
+_TRANSPORT_HEADERS = {"accept-encoding", "connection", "content-length", "host"}
+_DEFAULT_ACCEPT = "*/*"
+
+
+def _comparable_headers(headers):
+    result = {}
+    for name, value in headers.items():
+        name = name.lower()
+        value = value[0] if isinstance(value, (list, tuple)) else value
+        value = value.decode("latin-1") if isinstance(value, bytes) else str(value)
+        if name in _TRANSPORT_HEADERS or (name == "accept" and value == _DEFAULT_ACCEPT):
+            continue
+        result[name] = value
+    if "authorization" in result:
+        # mask credentials the same way the replay data does
+        masked = {"Authorization": result["authorization"]}
+        VcrSerializer.fixAuthorizationHeader(masked)
+        result["authorization"] = masked["Authorization"]
+    return result
+
+
+def request_headers(request, recorded):
+    actual_headers = _comparable_headers(request.headers)
+    recorded_headers = _comparable_headers(recorded.headers)
+    assert actual_headers == recorded_headers, f"Request headers differ: {actual_headers!r} != {recorded_headers!r}"
+
+
 # A single VCR instance, shared across all tests: it patches http.client/urllib3 generically
 # enough that it transparently intercepts both "requests" and "niquests" traffic (see
 # https://niquests.readthedocs.io/en/latest/community/extensions.html), unlike "responses",
@@ -205,8 +233,9 @@ def request_body(request, recorded):
 _vcr = OrderedVCR(
     serializer="pygithub-replaydata",
     record_mode="none",
-    match_on=("method", "scheme", "host", "port", "path", "query", "request_body"),
+    match_on=("method", "scheme", "host", "port", "path", "query", "request_headers", "request_body"),
 )
+_vcr.register_matcher("request_headers", request_headers)
 _vcr.register_matcher("request_body", request_body)
 _vcr.register_serializer("pygithub-replaydata", VcrSerializer)
 _vcr.register_persister(VcrSerializer.Utf8FilesystemPersister)

@@ -237,6 +237,8 @@ Tests live in `tests/`, one file per PyGithub class (e.g. `tests/Repository.py`)
 
 - Framework: `unittest` + [`vcrpy`](https://github.com/kevin1024/vcrpy) for HTTP mocking, via a custom serializer
   (`tests/VcrSerializer.py`) that reads/writes the pre-existing `tests/ReplayData/*.txt` cassette format unchanged.
+  Replay requires each request to match the next recorded one by method, URL, request headers (ignoring those added
+  by requests / niquests) and request body (JSON compared by value), and all recorded requests to be used.
 - Shared base class: `tests/Framework.py`.
 - A frame-buffer debug system in `Requester` (`NEW_DEBUG_FRAME()`) records request/response pairs for low-level
   inspection.

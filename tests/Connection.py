@@ -48,6 +48,9 @@ PARAMETERS = itertools.product(
 )
 
 
+_SENT_HEADERS = {"Authorization": "Basic p4ssw0rd", "User-Agent": "PyGithub/Python"}
+
+
 def _cassette_dict(protocol, response_body):
     uri = f"{protocol}://api.github.com/user"
     return {
@@ -138,9 +141,51 @@ def testReplayChecksRequestBody(tmp_path, recorded, sent, matches):
 
     # Exercise the shared replay configuration, including its serializer.
     with Framework._vcr.use_cassette(str(path)) as cassette:
-        actual = Request("POST", request["uri"], sent, {})
+        actual = Request("POST", request["uri"], sent, dict(_SENT_HEADERS))
         assert cassette.can_play_response_for(actual) is matches
         if matches:
             assert cassette.play_response(actual)["body"]["string"] == b"response body"
         else:
             assert cassette.play_counts[0] == 0
+
+
+@pytest.mark.parametrize(
+    ("recorded", "sent", "matches"),
+    [
+        (_SENT_HEADERS, _SENT_HEADERS, True),
+        # credentials are masked before comparison
+        (_SENT_HEADERS, {**_SENT_HEADERS, "Authorization": "Basic 0th3r"}, True),
+        # header names are case-insensitive
+        (_SENT_HEADERS, {"authorization": "Basic p4ssw0rd", "user-agent": "PyGithub/Python"}, True),
+        # headers added by requests / niquests are ignored on both sides
+        (
+            _SENT_HEADERS,
+            {
+                **_SENT_HEADERS,
+                "Accept": "*/*",
+                "Accept-Encoding": "gzip, deflate",
+                "Connection": "keep-alive",
+                "Content-Length": "0",
+                "Host": "api.github.com",
+            },
+            True,
+        ),
+        ({**_SENT_HEADERS, "Content-Length": "42", "Accept": "*/*"}, _SENT_HEADERS, True),
+        (_SENT_HEADERS, {**_SENT_HEADERS, "User-Agent": "PyGithub/Other"}, False),
+        (_SENT_HEADERS, {"User-Agent": "PyGithub/Python"}, False),
+        (_SENT_HEADERS, {**_SENT_HEADERS, "Authorization": "token abc"}, False),
+        (_SENT_HEADERS, {**_SENT_HEADERS, "Accept": "application/vnd.github.dazzler-preview+json"}, False),
+        ({**_SENT_HEADERS, "Accept": "application/vnd.github.dazzler-preview+json"}, _SENT_HEADERS, False),
+        (_SENT_HEADERS, {**_SENT_HEADERS, "Content-Type": "application/json"}, False),
+    ],
+)
+def testReplayChecksRequestHeaders(tmp_path, recorded, sent, matches):
+    cassette_dict = _cassette_dict("https", "response body")
+    request = cassette_dict["interactions"][0]["request"]
+    request.update(headers={name: [value] for name, value in recorded.items()})
+    path = tmp_path / "headers.txt"
+    path.write_text(VcrSerializer.serialize(cassette_dict), encoding="utf-8")
+
+    with Framework._vcr.use_cassette(str(path)) as cassette:
+        actual = Request("GET", request["uri"], None, dict(sent))
+        assert cassette.can_play_response_for(actual) is matches
