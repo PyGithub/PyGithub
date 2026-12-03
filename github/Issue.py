@@ -502,7 +502,7 @@ class Issue(CompletableGithubObject):
 
     def transfer(self, repository: Repository, create_labels_if_missing: Opt[bool] = NotSet) -> Issue:
         """
-        Transfer this issue to another repository. The repository has to be owned by the same user or organization.
+        Transfer this issue to another repository. The repository has to be `owned by the same user or organization <https://docs.github.com/en/issues/tracking-your-work-with-issues/administering-issues/transferring-an-issue-to-another-repository>`__.
 
         This requires a User Personal Token (PAT) with Contents read and write permission for both repositories,
         or an App Installation token with ``content: write`` permission for both repositories.
