@@ -185,8 +185,10 @@ def request_body(request, recorded):
     ):
         return
     try:
-        actual_value = json.loads(actual_body)
-        recorded_value = json.loads(recorded_body)
+        # Normalize key order and whitespace, but keep types distinct (true != 1 != 1.0),
+        # which comparing the decoded values with == would not.
+        actual_value = json.dumps(json.loads(actual_body), sort_keys=True)
+        recorded_value = json.dumps(json.loads(recorded_body), sort_keys=True)
     except ValueError:
         # The replay format stores non-JSON bodies on a single line.
         actual_value = VcrSerializer._body_to_input_line(actual_body)
