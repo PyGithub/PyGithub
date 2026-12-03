@@ -209,8 +209,11 @@ return values, consistency), comparing with the prior art from step 1. In additi
 - **Keyword-only internal / trailing arguments** (e.g. `requester`) go after `*`, so public arguments can be added
   before them; `:param:` docs follow the signature order.
 - **Accurate messages**: exception and log messages describe the actual situation.
-- **Generality**: when the PR fixes one occurrence of a pattern (missing `urllib.parse.quote(..., safe="")`,
-  `warnings.warn` without `stacklevel`, `requestJson` + `status == 204`), `grep` for the others and ask to fix all.
+- **Generality**: when the PR fixes one occurrence of a pattern, `grep` for the others and ask to fix all.
+- **Status codes (interim)**: until the reworked, accept new code that uses `requestJson` +
+  `return status == …` like existing code, and do not ask for alternatives; this keeps it findable for the rework. This
+  overrides the `status == 204` rule in ARCHITECTURE.md "Return values". If the PR adds such a method, mention in the
+  review that it will be covered by the rework.
 
 ## 5. Backward compatibility
 
