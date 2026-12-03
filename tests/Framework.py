@@ -296,6 +296,7 @@ class BasicTestCase(unittest.TestCase):
         super().setUp()
         self.__customFilename: str | None = None
         self.__cassettePath: str | None = None
+        self.__loadedCassettePaths: set[str] = set()
         self.__cassetteCm = None
         self.__cassette = None
         self.__capturedRequests: list[RequestResponse] | None = None
@@ -353,9 +354,32 @@ class BasicTestCase(unittest.TestCase):
 
     def tearDown(self):
         super().tearDown()
-        self.__closeCassetteIfNeeded(silent=self.thisTestFailed)
+        failed = self.thisTestFailed
+        self.__closeCassetteIfNeeded(silent=failed)
         github.Requester.Requester.resetConnectionClasses()
         BasicTestCase.__activeInstance = None
+        if not self.recordMode and not failed:
+            self.__assertOwnReplayDataLoaded()
+
+    def __assertOwnReplayDataLoaded(self) -> None:
+        """
+        Replay data that the test (or its setUp) would load, but does not, because it sends no request.
+
+        Replay data that no test can load at all is detected statically by tests/ReplayDataFiles.py.
+        """
+        methods = [self._testMethodName]
+        # only a setUp defined by a test class (not the one of this framework) can load <Class>.setUp.txt
+        if any(
+            "setUp" in vars(cls)
+            for cls in type(self).__mro__
+            if issubclass(cls, BasicTestCase) and cls.__module__ != __name__
+        ):
+            methods.append("setUp")
+        for method in methods:
+            fileName = f"{self.__class__.__name__}.{method}.txt"
+            path = os.path.join(self.replayDataFolder, fileName)
+            if os.path.exists(path) and path not in self.__loadedCassettePaths:
+                self.fail(f"Replay data {fileName} is not used by {method}, remove it")
 
     def assertWarning(self, warning, expected):
         self.assertWarnings(warning, expected)
@@ -421,6 +445,7 @@ class BasicTestCase(unittest.TestCase):
         self.__cassettePath = path
         if path is None:
             return
+        self.__loadedCassettePaths.add(path)
         record_mode = "all" if self.recordMode else "none"
         if self.recordMode and os.path.exists(path):
             # vcrpy's "all" record mode never plays back existing interactions, but it still
