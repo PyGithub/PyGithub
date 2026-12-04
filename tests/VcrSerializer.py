@@ -33,7 +33,8 @@ pair, in the exact order they were originally issued:
     <port>                "None" for the scheme's default port
     <url>                 path + "?" + query, if any
     <request headers>     repr() of a plain dict
-    <input body>          str(body) with embedded newlines stripped, or "None"
+    <input body>          the request body as text with embedded newlines stripped, a bytes literal
+                          (b'...') for a non-UTF-8 body, or "None"
     <status code>
     <response headers>    repr() of a list of (name, value) tuples (may repeat names)
     <response body>       either one line of text, or N lines of base64 (64 raw bytes each,
@@ -53,6 +54,7 @@ tests/ReplayData with zero ambiguous cases.
 
 from __future__ import annotations
 
+import ast
 import base64
 import binascii
 from pathlib import Path
@@ -130,6 +132,7 @@ def deserialize(cassette_string: str) -> dict[str, Any]:
         url = lines[i + 4].strip()
         headers = eval(lines[i + 5].strip())  # noqa: S307
         input_line = lines[i + 6].strip()
+        input_body = _input_line_to_body(input_line)
         status = int(lines[i + 7].strip())
         response_headers = eval(lines[i + 8].strip())  # noqa: S307
 
@@ -156,7 +159,7 @@ def deserialize(cassette_string: str) -> dict[str, Any]:
                 "request": {
                     "method": verb,
                     "uri": uri,
-                    "body": input_line,
+                    "body": input_body,
                     "headers": {name: [value] for name, value in headers.items()},
                 },
                 "response": {
@@ -180,13 +183,55 @@ def _request_line_fields(request: dict[str, Any]) -> tuple[str, str, int | None,
     return parts.scheme, parts.hostname or "", parts.port, url
 
 
+def _body_bytes(body: Any) -> Any:
+    """
+    Materialize a request body that vcrpy hands over as a file-like object (uploads) or an iterator, so that the
+    replay data stores the payload and not the object's repr().
+    """
+    if hasattr(body, "read"):
+        return body.read()
+    if body is not None and not isinstance(body, (bytes, bytearray, str)) and hasattr(body, "__iter__"):
+        return b"".join(chunk.encode("utf-8") if isinstance(chunk, str) else bytes(chunk) for chunk in body)
+    return body
+
+
+def _input_line_to_body(input_line: str) -> str | bytes | None:
+    if input_line == "None":
+        return None
+    # binary (non-UTF-8) bodies are stored as a bytes literal, see _body_to_input_line
+    if len(input_line) >= 3 and input_line[0] == "b" and input_line[1] in "'\"" and input_line[-1] == input_line[1]:
+        try:
+            value = ast.literal_eval(input_line)
+        except (ValueError, SyntaxError):
+            return input_line
+        if isinstance(value, bytes):
+            return value
+    return input_line
+
+
 def _body_to_input_line(body: Any) -> str:
+    body = _body_bytes(body)
+    if isinstance(body, bytearray):
+        body = bytes(body)
     if isinstance(body, bytes):
         try:
             body = body.decode("utf-8")
         except UnicodeDecodeError:
             body = repr(body)
     return str(body).replace("\n", "").replace("\r", "")
+
+
+# Request headers that requests / niquests add below PyGithub. They are neither recorded nor compared on replay.
+# Content-Length is not one of them: PyGithub sets it for uploads, so it is recorded and compared when recorded.
+TRANSPORT_HEADERS = frozenset({"accept-encoding", "connection", "host"})
+DEFAULT_ACCEPT = "*/*"
+
+
+def isTransportHeader(name: str, value: Any) -> bool:
+    name = name.lower()
+    if isinstance(value, bytes):
+        value = value.decode("latin-1")
+    return name in TRANSPORT_HEADERS or (name == "accept" and value == DEFAULT_ACCEPT)
 
 
 def _headers_single_valued(headers: dict[str, Any]) -> dict[str, str]:
@@ -204,7 +249,11 @@ def serialize(cassette_dict: dict[str, Any]) -> str:
         response = interaction["response"]
 
         protocol, host, port, url = _request_line_fields(request)
-        headers = _headers_single_valued(request.get("headers") or {})
+        headers = {
+            name: value
+            for name, value in _headers_single_valued(request.get("headers") or {}).items()
+            if not isTransportHeader(name, value)
+        }
         fixAuthorizationHeader(headers)
 
         lines.append(protocol)

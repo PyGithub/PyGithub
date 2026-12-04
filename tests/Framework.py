@@ -63,6 +63,7 @@ from __future__ import annotations
 
 import contextlib
 import functools
+import json
 import os
 import traceback
 import unittest
@@ -75,7 +76,7 @@ from urllib.parse import urlsplit
 import vcr
 import vcr.cassette
 from requests.structures import CaseInsensitiveDict
-from vcr.matchers import requests_match
+from vcr.matchers import read_body, requests_match
 
 import github
 from github import Consts
@@ -172,13 +173,72 @@ class OrderedVCR(vcr.VCR):
         return OrderedCassette.use_arg_getter(args_getter)
 
 
+def request_body(request, recorded):
+    actual_body = read_body(request) or b""
+    recorded_body = read_body(recorded) or b""
+    try:
+        # Normalize key order and whitespace, but keep types distinct (true != 1 != 1.0),
+        # which comparing the decoded values with == would not.
+        actual_value = json.dumps(json.loads(actual_body), sort_keys=True)
+        recorded_value = json.dumps(json.loads(recorded_body), sort_keys=True)
+    except ValueError:
+        # The replay format stores non-JSON bodies on a single line.
+        actual_value = VcrSerializer._body_to_input_line(actual_body)
+        recorded_value = VcrSerializer._body_to_input_line(recorded_body)
+    assert actual_value == recorded_value, f"Request body differs: {actual_value!r} != {recorded_value!r}"
+
+
+# Headers as PyGithub sends them: without those added by requests / niquests, see VcrSerializer.TRANSPORT_HEADERS.
+def _comparable_headers(headers):
+    result = {}
+    for name, value in headers.items():
+        name = name.lower()
+        value = value[0] if isinstance(value, (list, tuple)) else value
+        value = value.decode("latin-1") if isinstance(value, bytes) else str(value)
+        if VcrSerializer.isTransportHeader(name, value):
+            continue
+        result[name] = value
+    if "authorization" in result:
+        # mask credentials the same way the replay data does
+        masked = {"Authorization": result["authorization"]}
+        VcrSerializer.fixAuthorizationHeader(masked)
+        result["authorization"] = masked["Authorization"]
+    return result
+
+
+def request_headers(request, recorded):
+    actual_headers = _comparable_headers(request.headers)
+    recorded_headers = _comparable_headers(recorded.headers)
+    # requests / niquests add Content-Length to every request with a body, which older replay data does not
+    # contain; PyGithub sets it itself for uploads, so compare it whenever it is recorded
+    if "content-length" not in recorded_headers:
+        actual_headers.pop("content-length", None)
+    # dicts compare regardless of header order
+    if actual_headers != recorded_headers:
+        differing = {
+            name: (actual_headers.get(name), recorded_headers.get(name))
+            for name in sorted(actual_headers.keys() | recorded_headers.keys())
+            if actual_headers.get(name) != recorded_headers.get(name)
+        }
+        raise AssertionError(
+            f"Request headers differ: {dict(sorted(actual_headers.items()))!r} != "
+            f"{dict(sorted(recorded_headers.items()))!r}, (sent, recorded): {differing!r}"
+        )
+
+
 # A single VCR instance, shared across all tests: it patches http.client/urllib3 generically
 # enough that it transparently intercepts both "requests" and "niquests" traffic (see
 # https://niquests.readthedocs.io/en/latest/community/extensions.html), unlike "responses",
 # which required fooling it into believing niquests IS requests via sys.modules aliasing.
 # OrderedVCR additionally enforces that requests are replayed in exactly the order they were
 # recorded (see OrderedCassette above).
-_vcr = OrderedVCR(serializer="pygithub-replaydata", record_mode="none")
+_vcr = OrderedVCR(
+    serializer="pygithub-replaydata",
+    record_mode="none",
+    match_on=("method", "scheme", "host", "port", "path", "query", "request_headers", "request_body"),
+)
+_vcr.register_matcher("request_headers", request_headers)
+_vcr.register_matcher("request_body", request_body)
 _vcr.register_serializer("pygithub-replaydata", VcrSerializer)
 _vcr.register_persister(VcrSerializer.Utf8FilesystemPersister)
 
@@ -246,6 +306,7 @@ class BasicTestCase(unittest.TestCase):
         super().setUp()
         self.__customFilename: str | None = None
         self.__cassettePath: str | None = None
+        self.__loadedCassettePaths: set[str] = set()
         self.__cassetteCm = None
         self.__cassette = None
         self.__capturedRequests: list[RequestResponse] | None = None
@@ -303,9 +364,32 @@ class BasicTestCase(unittest.TestCase):
 
     def tearDown(self):
         super().tearDown()
-        self.__closeCassetteIfNeeded(silent=self.thisTestFailed)
+        failed = self.thisTestFailed
+        self.__closeCassetteIfNeeded(silent=failed)
         github.Requester.Requester.resetConnectionClasses()
         BasicTestCase.__activeInstance = None
+        if not self.recordMode and not failed:
+            self.__assertOwnReplayDataLoaded()
+
+    def __assertOwnReplayDataLoaded(self) -> None:
+        """
+        Replay data that the test (or its setUp) would load, but does not, because it sends no request.
+
+        Replay data that no test can load at all is detected statically by tests/ReplayDataFiles.py.
+        """
+        methods = [self._testMethodName]
+        # only a setUp defined by a test class (not the one of this framework) can load <Class>.setUp.txt
+        if any(
+            "setUp" in vars(cls)
+            for cls in type(self).__mro__
+            if issubclass(cls, BasicTestCase) and cls.__module__ != __name__
+        ):
+            methods.append("setUp")
+        for method in methods:
+            fileName = f"{self.__class__.__name__}.{method}.txt"
+            path = os.path.join(self.replayDataFolder, fileName)
+            if os.path.exists(path) and path not in self.__loadedCassettePaths:
+                self.fail(f"Replay data {fileName} is not used by {method}, remove it")
 
     def assertWarning(self, warning, expected):
         self.assertWarnings(warning, expected)
@@ -371,6 +455,7 @@ class BasicTestCase(unittest.TestCase):
         self.__cassettePath = path
         if path is None:
             return
+        self.__loadedCassettePaths.add(path)
         record_mode = "all" if self.recordMode else "none"
         if self.recordMode and os.path.exists(path):
             # vcrpy's "all" record mode never plays back existing interactions, but it still
