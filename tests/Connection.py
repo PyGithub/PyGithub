@@ -158,7 +158,7 @@ def testReplayChecksRequestBody(tmp_path, recorded, sent, matches):
         (_SENT_HEADERS, {**_SENT_HEADERS, "Authorization": "Basic 0th3r"}, True),
         # header names are case-insensitive
         (_SENT_HEADERS, {"authorization": "Basic p4ssw0rd", "user-agent": "PyGithub/Python"}, True),
-        # headers added by requests / niquests are ignored on both sides
+        # headers added by requests / niquests are ignored, so is Content-Length when not recorded
         (
             _SENT_HEADERS,
             {
@@ -171,7 +171,11 @@ def testReplayChecksRequestBody(tmp_path, recorded, sent, matches):
             },
             True,
         ),
-        ({**_SENT_HEADERS, "Content-Length": "42", "Accept": "*/*"}, _SENT_HEADERS, True),
+        ({**_SENT_HEADERS, "Accept": "*/*", "Accept-Encoding": "gzip", "Connection": "close"}, _SENT_HEADERS, True),
+        # Content-Length is compared when recorded, PyGithub sets it for uploads
+        ({**_SENT_HEADERS, "Content-Length": "42"}, {**_SENT_HEADERS, "Content-Length": "42"}, True),
+        ({**_SENT_HEADERS, "Content-Length": "42"}, {**_SENT_HEADERS, "Content-Length": "41"}, False),
+        ({**_SENT_HEADERS, "Content-Length": "42"}, _SENT_HEADERS, False),
         (_SENT_HEADERS, {**_SENT_HEADERS, "User-Agent": "PyGithub/Other"}, False),
         (_SENT_HEADERS, {"User-Agent": "PyGithub/Python"}, False),
         (_SENT_HEADERS, {**_SENT_HEADERS, "Authorization": "token abc"}, False),
@@ -211,3 +215,31 @@ def testRecordRequestBody(body, expected):
 
     assert "object at 0x" not in serialized
     assert VcrSerializer.deserialize(serialized)["interactions"][0]["request"]["body"] == expected
+
+
+def _record_request_headers(headers):
+    cassette_dict = _cassette_dict("https", "response body")
+    uri = cassette_dict["interactions"][0]["request"]["uri"]
+    cassette_dict["interactions"][0]["request"] = Request("POST", uri, b"upload bytes", headers)._to_dict()
+    serialized = VcrSerializer.serialize(cassette_dict)
+    return VcrSerializer.deserialize(serialized)["interactions"][0]["request"]["headers"]
+
+
+def testRecordRequestHeaders():
+    headers = {
+        **_SENT_HEADERS,
+        "Accept": "*/*",
+        "Accept-Encoding": "gzip, deflate",
+        "Connection": "keep-alive",
+        "Content-Length": "12",
+        "Host": "api.github.com",
+    }
+    # headers added by requests / niquests are not recorded, but Content-Length is
+    assert _record_request_headers(headers) == {
+        "Authorization": ["Basic login_and_password_removed"],
+        "User-Agent": ["PyGithub/Python"],
+        "Content-Length": ["12"],
+    }
+    # a non-default Accept header is recorded
+    headers["Accept"] = "application/vnd.github.dazzler-preview+json"
+    assert _record_request_headers(headers)["Accept"] == ["application/vnd.github.dazzler-preview+json"]

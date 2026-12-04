@@ -188,18 +188,14 @@ def request_body(request, recorded):
     assert actual_value == recorded_value, f"Request body differs: {actual_value!r} != {recorded_value!r}"
 
 
-# Headers added by requests / niquests below PyGithub, which are not part of what PyGithub sends.
-_TRANSPORT_HEADERS = {"accept-encoding", "connection", "content-length", "host"}
-_DEFAULT_ACCEPT = "*/*"
-
-
+# Headers as PyGithub sends them: without those added by requests / niquests, see VcrSerializer.TRANSPORT_HEADERS.
 def _comparable_headers(headers):
     result = {}
     for name, value in headers.items():
         name = name.lower()
         value = value[0] if isinstance(value, (list, tuple)) else value
         value = value.decode("latin-1") if isinstance(value, bytes) else str(value)
-        if name in _TRANSPORT_HEADERS or (name == "accept" and value == _DEFAULT_ACCEPT):
+        if VcrSerializer.isTransportHeader(name, value):
             continue
         result[name] = value
     if "authorization" in result:
@@ -213,6 +209,10 @@ def _comparable_headers(headers):
 def request_headers(request, recorded):
     actual_headers = _comparable_headers(request.headers)
     recorded_headers = _comparable_headers(recorded.headers)
+    # requests / niquests add Content-Length to every request with a body, which older replay data does not
+    # contain; PyGithub sets it itself for uploads, so compare it whenever it is recorded
+    if "content-length" not in recorded_headers:
+        actual_headers.pop("content-length", None)
     assert actual_headers == recorded_headers, f"Request headers differ: {actual_headers!r} != {recorded_headers!r}"
 
 

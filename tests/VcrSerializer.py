@@ -221,6 +221,19 @@ def _body_to_input_line(body: Any) -> str:
     return str(body).replace("\n", "").replace("\r", "")
 
 
+# Request headers that requests / niquests add below PyGithub. They are neither recorded nor compared on replay.
+# Content-Length is not one of them: PyGithub sets it for uploads, so it is recorded and compared when recorded.
+TRANSPORT_HEADERS = frozenset({"accept-encoding", "connection", "host"})
+DEFAULT_ACCEPT = "*/*"
+
+
+def isTransportHeader(name: str, value: Any) -> bool:
+    name = name.lower()
+    if isinstance(value, bytes):
+        value = value.decode("latin-1")
+    return name in TRANSPORT_HEADERS or (name == "accept" and value == DEFAULT_ACCEPT)
+
+
 def _headers_single_valued(headers: dict[str, Any]) -> dict[str, str]:
     result = {}
     for name, value in headers.items():
@@ -236,7 +249,11 @@ def serialize(cassette_dict: dict[str, Any]) -> str:
         response = interaction["response"]
 
         protocol, host, port, url = _request_line_fields(request)
-        headers = _headers_single_valued(request.get("headers") or {})
+        headers = {
+            name: value
+            for name, value in _headers_single_valued(request.get("headers") or {}).items()
+            if not isTransportHeader(name, value)
+        }
         fixAuthorizationHeader(headers)
 
         lines.append(protocol)
