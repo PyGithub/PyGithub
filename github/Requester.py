@@ -990,7 +990,7 @@ class Requester:
         o = urllib.parse.urlparse(url)
         assert o.hostname is not None
         if o.hostname == self.__hostname:
-            prefixes = [self.__prefix, self.__graphql_prefix, "/api/", "/login/oauth"]
+            prefixes = [self.__prefix, self.__graphql_prefix, "/api/", "/login/oauth", "/storage/releases/"]
             assert o.path.startswith(tuple(prefixes)), o.path
             assert o.port == self.__port, o.port
         else:
