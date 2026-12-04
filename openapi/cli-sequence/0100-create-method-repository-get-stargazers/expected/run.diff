@@ -1,7 +1,7 @@
 diff --unified --recursive --new-file before/github/Repository.py after/github/Repository.py
 --- before/github/Repository.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/github/Repository.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -642,6 +642,20 @@
+@@ -███,██ +███,██ @@
      def web_commit_signoff_required(self) -> bool:
          self._completeIfNotSet(self._web_commit_signoff_required)
          return self._web_commit_signoff_required.value
@@ -25,7 +25,7 @@ diff --unified --recursive --new-file before/github/Repository.py after/github/R
 diff --unified --recursive --new-file before/openapi.index after/openapi.index
 --- before/openapi.index	YYYY-MM-DD HH:MM:SS +0000
 +++ after/openapi.index	YYYY-MM-DD HH:MM:SS +0000
-@@ -2583,7 +2583,19 @@
+@@ -███,██ +███,██ @@
          "GithubObject"
        ],
        "inherited_schemas": [],
@@ -46,7 +46,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
        "module": "Repository",
        "name": "Repository",
        "package": "github",
-@@ -5931,6 +5943,11 @@
+@@ -███,██ +███,██ @@
            "IssueComment.create_reaction"
          ]
        },
@@ -58,7 +58,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
        "/users/{username}/repos": {
          "get": [
            "NamedUser.get_repos"
-@@ -5956,6 +5973,11 @@
+@@ -███,██ +███,██ @@
            "Reaction"
          ]
        },
@@ -70,7 +70,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
        "/users/{username}/repos": {
          "get": [
            "PaginatedList[Repository]"
-@@ -6743,6 +6765,19 @@
+@@ -███,██ +███,██ @@
              ]
            }
          ]

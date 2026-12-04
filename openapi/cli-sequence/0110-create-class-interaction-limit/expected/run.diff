@@ -1,7 +1,7 @@
 diff --unified --recursive --new-file before/github/InteractionLimit.py after/github/InteractionLimit.py
 --- before/github/InteractionLimit.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/github/InteractionLimit.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -0,0 +1,75 @@
+@@ -███,██ +███,██ @@
 +############################ Copyrights and license ############################
 +#                                                                              #
 +#                                                                              #
@@ -80,7 +80,7 @@ diff --unified --recursive --new-file before/github/InteractionLimit.py after/gi
 diff --unified --recursive --new-file before/openapi.index after/openapi.index
 --- before/openapi.index	YYYY-MM-DD HH:MM:SS +0000
 +++ after/openapi.index	YYYY-MM-DD HH:MM:SS +0000
-@@ -1180,6 +1180,80 @@
+@@ -███,██ +███,██ @@
        "schemas": [],
        "test_filename": "tests/GithubObject.py"
      },
@@ -161,7 +161,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
      "IssueComment": {
        "bases": [
          "CompletableGithubObject"
-@@ -5863,6 +5937,7 @@
+@@ -███,██ +███,██ @@
          "GitAuthor",
          "GitCommit",
          "GithubObject",
@@ -169,7 +169,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          "IssueComment",
          "Items",
          "NamedUser",
-@@ -5902,6 +5977,7 @@
+@@ -███,██ +███,██ @@
          "CompletableGithubObjectWithPaginatedProperty",
          "GitAuthor",
          "GitCommit",
@@ -177,7 +177,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          "IssueComment",
          "Items",
          "NamedUser",
-@@ -5918,6 +5994,7 @@
+@@ -███,██ +███,██ @@
        "NonCompletableGithubObject": [
          "GitAuthor",
          "GitCommit",
@@ -185,7 +185,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          "Items",
          "Reaction",
          "SecretScanAlertInstance"
-@@ -6634,6 +6711,9 @@
+@@ -███,██ +███,██ @@
        "/components/schemas/full-repository": [
          "Repository"
        ],
@@ -198,7 +198,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
 diff --unified --recursive --new-file before/tests/InteractionLimit.py after/tests/InteractionLimit.py
 --- before/tests/InteractionLimit.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/tests/InteractionLimit.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -0,0 +1,43 @@
+@@ -███,██ +███,██ @@
 +############################ Copyrights and license ############################
 +#                                                                              #
 +#                                                                              #

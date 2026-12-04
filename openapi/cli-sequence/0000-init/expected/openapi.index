@@ -137,6 +137,14 @@
           "schema": null,
           "schemas": {}
         },
+        "current_rate_limits": {
+          "name": "current_rate_limits",
+          "returns": [
+            "RateLimitOverview"
+          ],
+          "schema": null,
+          "schemas": {}
+        },
         "etag": {
           "name": "etag",
           "returns": [
@@ -159,6 +167,15 @@
           "name": "last_modified_datetime",
           "returns": [
             "datetime",
+            "None"
+          ],
+          "schema": null,
+          "schemas": {}
+        },
+        "rate_limit": {
+          "name": "rate_limit",
+          "returns": [
+            "Rate",
             "None"
           ],
           "schema": null,
