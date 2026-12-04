@@ -1,7 +1,7 @@
 diff --unified --recursive --new-file before/github/NamedUser.py after/github/NamedUser.py
 --- before/github/NamedUser.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/github/NamedUser.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -358,3 +358,44 @@
+@@ -███,██ +███,██ @@
          if "user_view_type" in attributes:  # pragma no branch
              self._user_view_type = self._makeStringAttribute(attributes["user_view_type"])
  
@@ -49,7 +49,7 @@ diff --unified --recursive --new-file before/github/NamedUser.py after/github/Na
 diff --unified --recursive --new-file before/openapi.index after/openapi.index
 --- before/openapi.index	YYYY-MM-DD HH:MM:SS +0000
 +++ after/openapi.index	YYYY-MM-DD HH:MM:SS +0000
-@@ -836,6 +836,67 @@
+@@ -███,██ +███,██ @@
        ],
        "test_filename": "tests/NamedUser.py"
      },
@@ -117,7 +117,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
      "NonCompletableGithubObject": {
        "bases": [
          "GithubObject",
-@@ -953,6 +1014,7 @@
+@@ -███,██ +███,██ @@
          "CompletableGithubObjectWithPaginatedProperty",
          "GithubObject",
          "NamedUser",
@@ -125,7 +125,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          "NonCompletableGithubObject"
        ],
        "Attribute": [
-@@ -962,14 +1024,19 @@
+@@ -███,██ +███,██ @@
        ],
        "CompletableGithubObject": [
          "CompletableGithubObjectWithPaginatedProperty",
@@ -146,7 +146,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
        "Protocol": [
          "Attribute",
          "_BadAttribute",
-@@ -1601,6 +1668,9 @@
+@@ -███,██ +███,██ @@
      "schema_to_classes": {
        "/components/schemas/public-user": [
          "NamedUser"
@@ -159,7 +159,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
 diff --unified --recursive --new-file before/tests/NamedUser.py after/tests/NamedUser.py
 --- before/tests/NamedUser.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/tests/NamedUser.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -77,3 +77,51 @@
+@@ -███,██ +███,██ @@
          self.assertEqual(nu.updated_at, datetime(2020, 1, 2, 12, 34, 56, tzinfo=timezone.utc))
          self.assertEqual(nu.url, "")
          self.assertEqual(nu.user_view_type, "")

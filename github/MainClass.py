@@ -107,7 +107,6 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any, BinaryIO, TypeVar, overload
 
 import urllib3
-from typing_extensions import deprecated
 from urllib3.util import Retry
 
 import github.ApplicationOAuth
@@ -130,6 +129,7 @@ import github.NamedUser
 import github.RepositoryDiscussion
 import github.Topic
 from github import Consts
+from github.compat import deprecated
 from github.GithubIntegration import GithubIntegration
 from github.GithubObject import (
     CompletableGithubObject,
@@ -399,7 +399,17 @@ class Github:
     @property
     def oauth_scopes(self) -> list[str] | None:
         """
-        :type: list of string
+        OAuth scopes of the token this instance authenticates with.
+
+        This invokes a ``GET /rate_limit`` request if this instance has never sent a request,
+        or if responses never provided the ``X-OAuth-Scopes`` response header. Such a request
+        is not counted against the rate limit.
+
+        If the token does not report scopes (for example a GitHub App installation token),
+        the value is ``None``.
+
+        :calls: `GET /rate_limit <https://docs.github.com/en/rest/reference/rate-limit>`_
+        :type: list of string or None
         """
         return self.__requester.oauth_scopes
 

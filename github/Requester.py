@@ -111,7 +111,7 @@ import github.Consts as Consts
 import github.GithubException
 import github.GithubException as GithubException
 import github.RateLimitOverview
-from github.GithubObject import Opt, as_rest_api_attributes, is_undefined, rate_limit_from_headers
+from github.GithubObject import NotSet, Opt, as_rest_api_attributes, is_defined, is_undefined, rate_limit_from_headers
 
 if TYPE_CHECKING:
     from .AppAuthentication import AppAuthentication
@@ -444,7 +444,9 @@ class Requester:
         assert isinstance(per_page, int) and per_page > 0, per_page
         self.per_page = per_page
 
-        self.oauth_scopes = None
+        # scopes are unknown (NotSet) until a response provides the header or they are fetched on access,
+        # see the oauth_scopes property
+        self._oauth_scopes: Opt[list[str] | None] = NotSet
 
         assert user_agent is not None, (
             "github now requires a user-agent. "
@@ -564,6 +566,28 @@ class Requester:
         for resource, rate in data.get("resources", {}).items():
             self.__rate_limit_resources[resource] = dict(rate)
         return github.RateLimitOverview.RateLimitOverview(self, headers, data)
+
+    @property
+    def oauth_scopes(self) -> list[str] | None:
+        """
+        OAuth scopes of the token this requester authenticates with.
+
+        The scopes are taken from the ``X-OAuth-Scopes`` response header. This invokes a ``GET /rate_limit`` request
+        if this requester has never sent a request, or if responses never provided that header. Such a request is not
+        counted against the rate limit.
+
+        If the token does not report scopes (for example a GitHub App installation token), the value is ``None``.
+
+        """
+        # returned early rather than inside `if is_undefined(...)`: type checkers cannot narrow the
+        # Opt[...] sentinel away from a value that is mutated in the if-branch
+        if is_defined(self._oauth_scopes):
+            return self._oauth_scopes
+        # remember that we asked, even if the request fails or provides no scopes
+        self._oauth_scopes = None
+        # a response header may update _oauth_scopes
+        self.get_rate_limits()
+        return self._oauth_scopes
 
     @property
     def kwargs(self) -> dict[str, Any]:
@@ -966,7 +990,7 @@ class Requester:
         o = urllib.parse.urlparse(url)
         assert o.hostname is not None
         if o.hostname == self.__hostname:
-            prefixes = [self.__prefix, self.__graphql_prefix, "/api/", "/login/oauth"]
+            prefixes = [self.__prefix, self.__graphql_prefix, "/api/", "/login/oauth", "/storage/releases/"]
             assert o.path.startswith(tuple(prefixes)), o.path
             assert o.port == self.__port, o.port
         else:
@@ -1300,7 +1324,7 @@ class Requester:
             )
 
         if Consts.headerOAuthScopes in responseHeaders:
-            self.oauth_scopes = responseHeaders[Consts.headerOAuthScopes].split(", ")
+            self._oauth_scopes = responseHeaders[Consts.headerOAuthScopes].split(", ")
 
         self.DEBUG_ON_RESPONSE(status, responseHeaders, output if isinstance(output, str) else "stream")
 
@@ -1353,24 +1377,32 @@ class Requester:
                         f"Github server redirected from host {self.__hostname} to {o.hostname}, "
                         f"please correct your Github server URL via base_url: Github(base_url=...)"
                     )
-                if o.path == url:
+                # follow the full location, including its query string (e.g. parameters of a paginated list)
+                path = self.__makeAbsoluteUrl(location)
+                if path == url:
                     port = ":" + str(self.__port) if self.__port is not None else ""
                     requested_location = f"{self.__scheme}://{self.__hostname}{port}{url}"
+                    if location == requested_location:
+                        # following this redirection would request the same location again, endlessly
+                        raise RuntimeError(
+                            f"Github server redirected {requested_location} to itself, "
+                            f"stopped following this recursive redirection"
+                        )
                     raise RuntimeError(
                         f"Requested {requested_location} but server redirected to {location}, "
                         f"you may need to correct your Github server URL "
                         f"via base_url: Github(base_url=...)"
                     )
                 if self._logger.isEnabledFor(logging.INFO):
-                    self._logger.info(f"Following Github server redirection from {url} to {o.path}")
-                return self.__requestRaw(original_cnx, verb, o.path, requestHeaders, input, stream=stream)
+                    self._logger.info(f"Following Github server redirection from {url} to {path}")
+                return self.__requestRaw(original_cnx, verb, path, requestHeaders, input, stream=stream)
             if status == 302 and follow_302_redirect and "location" in responseHeaders:
                 location = responseHeaders["location"]
                 o = urllib.parse.urlparse(location)
                 cnx = self.__customConnection(location)
                 path = self.__makeAbsoluteUrl(location)
                 if self._logger.isEnabledFor(logging.DEBUG):
-                    self._logger.debug(f"Following Github server redirection (302) from {url} to {o.path}")
+                    self._logger.debug(f"Following Github server redirection (302) from {url} to {path}")
                 # remove auth to not leak authentication to redirection location
                 if o.hostname != self.__hostname:
                     requestHeaders = {k: v for k, v in requestHeaders.items() if k != "Authorization"}

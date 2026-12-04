@@ -181,8 +181,7 @@ from collections.abc import Iterable
 from datetime import date, datetime, timezone
 from typing import TYPE_CHECKING, Any
 
-from typing_extensions import deprecated
-
+import github.ActionsRepositoryPermissions
 import github.AdvisoryCredit
 import github.AdvisoryVulnerability
 import github.Artifact
@@ -260,6 +259,7 @@ import github.Workflow
 import github.WorkflowJob
 import github.WorkflowRun
 from github import Consts
+from github.compat import deprecated
 from github.GithubObject import (
     Attribute,
     CompletableGithubObject,
@@ -274,6 +274,7 @@ from github.GithubObject import (
 from github.PaginatedList import PaginatedList
 
 if TYPE_CHECKING:
+    from github.ActionsRepositoryPermissions import ActionsRepositoryPermissions
     from github.AdvisoryCredit import AdvisoryCredit
     from github.AdvisoryVulnerability import AdvisoryVulnerabilityInput
     from github.Artifact import Artifact
@@ -3275,7 +3276,7 @@ class Repository(CompletableGithubObject):
         sort: Opt[str] = NotSet,
         direction: Opt[str] = NotSet,
         since: Opt[datetime] = NotSet,
-        creator: Opt[NamedUser] = NotSet,
+        creator: Opt[NamedUser | str] = NotSet,
         type: Opt[str] = NotSet,
     ) -> PaginatedList[Issue]:
         """
@@ -3330,10 +3331,10 @@ class Repository(CompletableGithubObject):
         if is_defined(since):
             url_parameters["since"] = since.strftime("%Y-%m-%dT%H:%M:%SZ")
         if is_defined(creator):
-            if isinstance(creator, str):
-                url_parameters["creator"] = creator
-            else:
+            if isinstance(creator, github.NamedUser.NamedUser):
                 url_parameters["creator"] = creator._identity
+            else:
+                url_parameters["creator"] = creator
         return PaginatedList(github.Issue.Issue, self._requester, f"{self.url}/issues", url_parameters)
 
     def get_issues_comments(
@@ -3812,6 +3813,14 @@ class Repository(CompletableGithubObject):
         :rtype: :class:`PaginatedList` of :class:`github.NamedUser.NamedUser`
         """
         return PaginatedList(github.NamedUser.NamedUser, self._requester, f"{self.url}/watchers", None)
+
+    def get_actions_permissions(self) -> ActionsRepositoryPermissions:
+        """
+        :calls: `GET /repos/{owner}/{repo}/actions/permissions <https://docs.github.com/en/rest/actions/permissions#get-github-actions-permissions-for-a-repository>`_
+        :rtype: :class:`github.ActionsRepositoryPermissions.ActionsRepositoryPermissions`
+        """
+        url = f"{self.url}/actions/permissions"
+        return github.ActionsRepositoryPermissions.ActionsRepositoryPermissions(self._requester, url=url)
 
     def get_workflows(self) -> PaginatedList[Workflow]:
         """
