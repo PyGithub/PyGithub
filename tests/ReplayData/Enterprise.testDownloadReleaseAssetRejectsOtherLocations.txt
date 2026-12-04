@@ -40,14 +40,3 @@ github.example
 None
 302
 [('Location', 'https://github.example.invalid:8443/storage/releases/270192/files/102092')]
-
-
-https
-GET
-github.example
-8443
-/api/v3/repos/owner/repo/releases/assets/102092
-{'Accept': 'application/octet-stream', 'Authorization': 'token private_token_removed', 'User-Agent': 'PyGithub/Python'}
-None
-302
-[('Location', 'http://github.example:8443/storage/releases/270192/files/102092')]

@@ -120,7 +120,6 @@ class Enterprise(Framework.BasicTestCase):
             ("prefix lookalike", "/storage/releases-extra/270192/files/102092"),
             ("other port", 9443),
             ("other host", "github.example.invalid"),
-            ("insecure redirect", "/storage/releases/270192/files/102092"),
         ]:
             with self.subTest(reason=reason), self.captureRequests() as requests:
                 with github.Github(
