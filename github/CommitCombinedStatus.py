@@ -130,7 +130,9 @@ class CommitCombinedStatus(CompletableGithubObjectWithPaginatedProperty):
         self._completeIfNotSet(self._total_count)
         return self._total_count.value
 
-    def get_statuses(self, *, combined_status_statuses_per_page: int | None = None) -> PaginatedList[github.CommitStatus.CommitStatus]:
+    def get_statuses(
+        self, *, combined_status_statuses_per_page: int | None = None
+    ) -> PaginatedList[github.CommitStatus.CommitStatus]:
         """
         :calls: `GET /repos/{owner}/{repo}/commits/{ref}/status <https://docs.github.com/en/rest/commits/statuses#get-the-combined-status-for-a-specific-reference>`_
 
