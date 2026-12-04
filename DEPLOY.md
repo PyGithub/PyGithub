@@ -4,9 +4,9 @@ Github [PyPi release](.github/workflows/pypi-release.yml) workflow will push tag
 
 1. Run `scripts/prepare_release.sh`
 
-```bash
-./scripts/prepare_release.sh
-```
+   ```bash
+   ./scripts/prepare_release.sh
+   ```
 
 2. Complete the changes in `doc/changes.rst`:
    - Replace `Version ?.?.?` with the release version.
