@@ -213,7 +213,17 @@ def request_headers(request, recorded):
     # contain; PyGithub sets it itself for uploads, so compare it whenever it is recorded
     if "content-length" not in recorded_headers:
         actual_headers.pop("content-length", None)
-    assert actual_headers == recorded_headers, f"Request headers differ: {actual_headers!r} != {recorded_headers!r}"
+    # dicts compare regardless of header order
+    if actual_headers != recorded_headers:
+        differing = {
+            name: (actual_headers.get(name), recorded_headers.get(name))
+            for name in sorted(actual_headers.keys() | recorded_headers.keys())
+            if actual_headers.get(name) != recorded_headers.get(name)
+        }
+        raise AssertionError(
+            f"Request headers differ: {dict(sorted(actual_headers.items()))!r} != "
+            f"{dict(sorted(recorded_headers.items()))!r}, (sent, recorded): {differing!r}"
+        )
 
 
 # A single VCR instance, shared across all tests: it patches http.client/urllib3 generically

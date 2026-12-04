@@ -156,6 +156,8 @@ def testReplayChecksRequestBody(tmp_path, recorded, sent, matches):
         (_SENT_HEADERS, _SENT_HEADERS, True),
         # credentials are masked before comparison
         (_SENT_HEADERS, {**_SENT_HEADERS, "Authorization": "Basic 0th3r"}, True),
+        # header order does not matter
+        (_SENT_HEADERS, dict(reversed(list(_SENT_HEADERS.items()))), True),
         # header names are case-insensitive
         (_SENT_HEADERS, {"authorization": "Basic p4ssw0rd", "user-agent": "PyGithub/Python"}, True),
         # headers added by requests / niquests are ignored, so is Content-Length when not recorded
