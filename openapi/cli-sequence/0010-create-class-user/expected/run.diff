@@ -1,7 +1,7 @@
 diff --unified --recursive --new-file before/github/NamedUser.py after/github/NamedUser.py
 --- before/github/NamedUser.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/github/NamedUser.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -0,0 +1,360 @@
+@@ -███,██ +███,██ @@
 +############################ Copyrights and license ############################
 +#                                                                              #
 +#                                                                              #
@@ -365,7 +365,7 @@ diff --unified --recursive --new-file before/github/NamedUser.py after/github/Na
 diff --unified --recursive --new-file before/openapi.index after/openapi.index
 --- before/openapi.index	YYYY-MM-DD HH:MM:SS +0000
 +++ after/openapi.index	YYYY-MM-DD HH:MM:SS +0000
-@@ -224,6 +224,618 @@
+@@ -███,██ +███,██ @@
        "schemas": [],
        "test_filename": "tests/GithubObject.py"
      },
@@ -984,7 +984,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
      "NonCompletableGithubObject": {
        "bases": [
          "GithubObject",
-@@ -340,6 +952,7 @@
+@@ -███,██ +███,██ @@
          "CompletableGithubObject",
          "CompletableGithubObjectWithPaginatedProperty",
          "GithubObject",
@@ -992,7 +992,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          "NonCompletableGithubObject"
        ],
        "Attribute": [
-@@ -348,11 +961,13 @@
+@@ -███,██ +███,██ @@
          "_ValuedAttribute"
        ],
        "CompletableGithubObject": [
@@ -1007,7 +1007,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          "NonCompletableGithubObject"
        ],
        "Protocol": [
-@@ -983,7 +1598,11 @@
+@@ -███,██ +███,██ @@
          "/repos/{owner}/{repo}/actions/workflows/{workflow_id}/timing"
        ]
      },
@@ -1023,7 +1023,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
 diff --unified --recursive --new-file before/tests/NamedUser.py after/tests/NamedUser.py
 --- before/tests/NamedUser.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/tests/NamedUser.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -0,0 +1,79 @@
+@@ -███,██ +███,██ @@
 +############################ Copyrights and license ############################
 +#                                                                              #
 +#                                                                              #

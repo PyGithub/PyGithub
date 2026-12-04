@@ -1480,8 +1480,13 @@ class Organization(CompletableGithubObject):
 
     def cancel_invitation(self, invitee: NamedUser) -> bool:
         """
-        :calls: `DELETE /orgs/{org}/invitations/{invitation_id} <https://docs.github.com/en/rest/reference/orgs#cancel-an-organization-invitation>`_
-        :param invitee: :class:`github.NamedUser.NamedUser`
+        Cancel a pending invitation returned by :meth:`get_invitations`.
+
+        GitHub requires the invitation's ID. A user returned by
+        :meth:`~github.MainClass.Github.get_user` has a different ID.
+
+        :calls: `DELETE /orgs/{org}/invitations/{invitation_id} <https://docs.github.com/en/rest/orgs/members#cancel-an-organization-invitation>`_
+        :param invitee: The :class:`~github.NamedUser.OrganizationInvitation` to cancel.
         :rtype: bool
         """
         assert isinstance(invitee, github.NamedUser.NamedUser), invitee

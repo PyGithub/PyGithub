@@ -1,7 +1,7 @@
 diff --unified --recursive --new-file before/github/NamedUser.py after/github/NamedUser.py
 --- before/github/NamedUser.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/github/NamedUser.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -297,7 +297,7 @@
+@@ -███,██ +███,██ @@
      )
      @openapi_parameter(name="owner", input=True, docstring_prepend='- "{owner}": ')
      @openapi_parameter(name="repo", input=True, docstring_prepend='- "{repo}": ')
@@ -10,7 +10,7 @@ diff --unified --recursive --new-file before/github/NamedUser.py after/github/Na
          """
          Get a repository
  
-@@ -322,7 +322,7 @@
+@@ -███,██ +███,██ @@
          type: Opt[str] = NotSet,
          sort: Opt[str] = NotSet,
          direction: Opt[str] = NotSet,
@@ -22,7 +22,7 @@ diff --unified --recursive --new-file before/github/NamedUser.py after/github/Na
 diff --unified --recursive --new-file before/openapi.index after/openapi.index
 --- before/openapi.index	YYYY-MM-DD HH:MM:SS +0000
 +++ after/openapi.index	YYYY-MM-DD HH:MM:SS +0000
-@@ -501,7 +501,7 @@
+@@ -███,██ +███,██ @@
            },
            "name": "get_repo",
            "returns": [
@@ -31,7 +31,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
            ]
          },
          "get_repos": {
-@@ -512,7 +512,7 @@
+@@ -███,██ +███,██ @@
            },
            "name": "get_repos",
            "returns": [
@@ -40,7 +40,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
            ]
          },
          "get_starred": {
-@@ -3825,7 +3825,7 @@
+@@ -███,██ +███,██ @@
      "path_to_return_classes": {
        "/repos/{owner}/{repo}": {
          "get": [
@@ -49,7 +49,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          ]
        },
        "/repos/{owner}/{repo}/issues/comments/{comment_id}/reactions": {
-@@ -3838,7 +3838,7 @@
+@@ -███,██ +███,██ @@
        },
        "/users/{username}/repos": {
          "get": [
@@ -58,7 +58,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          ]
        },
        "/users/{username}/starred": {
-@@ -4504,7 +4504,7 @@
+@@ -███,██ +███,██ @@
              "class": "NamedUser",
              "name": "get_repo",
              "returns": [
@@ -67,7 +67,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
              ]
            }
          ]
-@@ -4541,7 +4541,7 @@
+@@ -███,██ +███,██ @@
              "class": "NamedUser",
              "name": "get_repos",
              "returns": [

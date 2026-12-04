@@ -618,6 +618,10 @@ class PaginatedList(Framework.TestCase):
                 ],
             )
 
+    def testSliceWithZeroStep(self):
+        with self.assertRaisesRegex(ValueError, "slice step cannot be zero"):
+            self.list[::0]
+
     def testInterruptedIteration(self):
         # No asserts, but checks that only three pages are fetched
         count = 0
@@ -655,6 +659,41 @@ class PaginatedList(Framework.TestCase):
         review_requests = pr.get_review_requests()
         self.assertEqual(review_requests[0].totalCount, 0)
         self.assertEqual(review_requests[1].totalCount, 0)
+
+    def testGetPageWithCustomTotalCountItem(self):
+        # Comparison.commits provides the total via total_count_item="total_commits", not "total_count"
+        self.g.per_page = 2
+        repo = self.g.withLazy(True).get_repo("PyGithub/PyGithub")
+        commits = repo.compare(
+            "afdd9d8db1cce191b19e1ab48e0bdeaa653404af", "89dc95be158f5fb0ce4b71a15414824356963310"
+        ).commits
+        with self.captureRequests() as requests:
+            page = commits.get_page(1)
+            self.assertListEqual(
+                [commit.sha for commit in page],
+                ["e2c7cb8f9af6d3b82fc0782c72281500fbf10af7", "1ba6126e5b1c5ade670ac0c8403a3fd3d5e04dcc"],
+            )
+            # totalCount is taken from the get_page response, no further request is sent
+            self.assertEqual(commits.totalCount, 5)
+        self.assertEqual(len(requests), 1)
+
+    def testGetPageWithoutTotalCountItemKeepsTotalCount(self):
+        # Commit.files declares total_count_item="total_files", but the commit response does not provide it
+        self.g.per_page = 2
+        repo = self.g.withLazy(True).get_repo("PyGithub/PyGithub")
+        files = repo.get_commit("c1afa41427578eaa488e768b88a2d88e3ffd78ac").files
+        with self.captureRequests() as requests:
+            # totalCount is the number of pages with per_page=1
+            self.assertEqual(files.totalCount, 5)
+            self.assertEqual(len(requests), 1)
+            page = files.get_page(1)
+            self.assertListEqual(
+                [file.filename for file in page],
+                ["tests/Organization.py", "tests/ReplayData/Organization.testFailedInvitations.txt"],
+            )
+            # the response of get_page has no total_files, so totalCount must not be reset
+            self.assertEqual(files.totalCount, 5)
+        self.assertEqual(len(requests), 2)
 
     def testTotalCountWithDeprecationLink(self):
         # Test the original reported scenario: search_issues with commit SHA
