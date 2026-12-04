@@ -618,6 +618,10 @@ class PaginatedList(Framework.TestCase):
                 ],
             )
 
+    def testSliceWithZeroStep(self):
+        with self.assertRaisesRegex(ValueError, "slice step cannot be zero"):
+            self.list[::0]
+
     def testInterruptedIteration(self):
         # No asserts, but checks that only three pages are fetched
         count = 0
