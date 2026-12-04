@@ -1,7 +1,7 @@
 diff --unified --recursive --new-file before/github/Repository.py after/github/Repository.py
 --- before/github/Repository.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/github/Repository.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -111,16 +111,21 @@
+@@ -███,██ +███,██ @@
          self._milestones_url: Attribute[str] = NotSet
          self._mirror_url: Attribute[str] = NotSet
          self._name: Attribute[str] = NotSet
@@ -23,7 +23,7 @@ diff --unified --recursive --new-file before/github/Repository.py after/github/R
          self._squash_merge_commit_message: Attribute[str] = NotSet
          self._squash_merge_commit_title: Attribute[str] = NotSet
          self._ssh_url: Attribute[str] = NotSet
-@@ -128,6 +133,7 @@
+@@ -███,██ +███,██ @@
          self._stargazers_url: Attribute[str] = NotSet
          self._starred_at: Attribute[str] = NotSet
          self._statuses_url: Attribute[str] = NotSet
@@ -31,7 +31,7 @@ diff --unified --recursive --new-file before/github/Repository.py after/github/R
          self._subscribers_url: Attribute[str] = NotSet
          self._subscription_url: Attribute[str] = NotSet
          self._svn_url: Attribute[str] = NotSet
-@@ -453,6 +459,11 @@
+@@ -███,██ +███,██ @@
          return self._name.value
  
      @property
@@ -43,7 +43,7 @@ diff --unified --recursive --new-file before/github/Repository.py after/github/R
      def node_id(self) -> str:
          self._completeIfNotSet(self._node_id)
          return self._node_id.value
-@@ -473,11 +484,21 @@
+@@ -███,██ +███,██ @@
          return self._open_issues_count.value
  
      @property
@@ -65,7 +65,7 @@ diff --unified --recursive --new-file before/github/Repository.py after/github/R
      def private(self) -> bool:
          self._completeIfNotSet(self._private)
          return self._private.value
-@@ -498,11 +519,21 @@
+@@ -███,██ +███,██ @@
          return self._releases_url.value
  
      @property
@@ -87,7 +87,7 @@ diff --unified --recursive --new-file before/github/Repository.py after/github/R
      def squash_merge_commit_message(self) -> str:
          self._completeIfNotSet(self._squash_merge_commit_message)
          return self._squash_merge_commit_message.value
-@@ -538,6 +569,11 @@
+@@ -███,██ +███,██ @@
          return self._statuses_url.value
  
      @property
@@ -99,7 +99,7 @@ diff --unified --recursive --new-file before/github/Repository.py after/github/R
      def subscribers_url(self) -> str:
          self._completeIfNotSet(self._subscribers_url)
          return self._subscribers_url.value
-@@ -731,6 +767,8 @@
+@@ -███,██ +███,██ @@
              self._mirror_url = self._makeStringAttribute(attributes["mirror_url"])
          if "name" in attributes:  # pragma no branch
              self._name = self._makeStringAttribute(attributes["name"])
@@ -108,7 +108,7 @@ diff --unified --recursive --new-file before/github/Repository.py after/github/R
          if "node_id" in attributes:  # pragma no branch
              self._node_id = self._makeStringAttribute(attributes["node_id"])
          if "notifications_url" in attributes:  # pragma no branch
-@@ -739,8 +777,12 @@
+@@ -███,██ +███,██ @@
              self._open_issues = self._makeIntAttribute(attributes["open_issues"])
          if "open_issues_count" in attributes:  # pragma no branch
              self._open_issues_count = self._makeIntAttribute(attributes["open_issues_count"])
@@ -121,7 +121,7 @@ diff --unified --recursive --new-file before/github/Repository.py after/github/R
          if "private" in attributes:  # pragma no branch
              self._private = self._makeBoolAttribute(attributes["private"])
          if "pulls_url" in attributes:  # pragma no branch
-@@ -749,8 +791,12 @@
+@@ -███,██ +███,██ @@
              self._pushed_at = self._makeDatetimeAttribute(attributes["pushed_at"])
          if "releases_url" in attributes:  # pragma no branch
              self._releases_url = self._makeStringAttribute(attributes["releases_url"])
@@ -134,7 +134,7 @@ diff --unified --recursive --new-file before/github/Repository.py after/github/R
          if "squash_merge_commit_message" in attributes:  # pragma no branch
              self._squash_merge_commit_message = self._makeStringAttribute(attributes["squash_merge_commit_message"])
          if "squash_merge_commit_title" in attributes:  # pragma no branch
-@@ -765,6 +811,8 @@
+@@ -███,██ +███,██ @@
              self._starred_at = self._makeStringAttribute(attributes["starred_at"])
          if "statuses_url" in attributes:  # pragma no branch
              self._statuses_url = self._makeStringAttribute(attributes["statuses_url"])
@@ -146,7 +146,7 @@ diff --unified --recursive --new-file before/github/Repository.py after/github/R
 diff --unified --recursive --new-file before/openapi.index after/openapi.index
 --- before/openapi.index	YYYY-MM-DD HH:MM:SS +0000
 +++ after/openapi.index	YYYY-MM-DD HH:MM:SS +0000
-@@ -2928,6 +2928,22 @@
+@@ -███,██ +███,██ @@
              }
            }
          },
@@ -169,7 +169,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          "node_id": {
            "name": "node_id",
            "returns": [
-@@ -3015,6 +3031,20 @@
+@@ -███,██ +███,██ @@
              }
            }
          },
@@ -190,7 +190,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          "owner": {
            "name": "owner",
            "returns": [
-@@ -3035,6 +3065,20 @@
+@@ -███,██ +███,██ @@
              }
            }
          },
@@ -211,7 +211,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          "private": {
            "name": "private",
            "returns": [
-@@ -3129,6 +3173,22 @@
+@@ -███,██ +███,██ @@
              }
            }
          },
@@ -234,7 +234,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          "size": {
            "name": "size",
            "returns": [
-@@ -3152,6 +3212,20 @@
+@@ -███,██ +███,██ @@
              }
            }
          },
@@ -255,7 +255,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          "squash_merge_commit_message": {
            "name": "squash_merge_commit_message",
            "returns": [
-@@ -3314,6 +3388,22 @@
+@@ -███,██ +███,██ @@
              }
            }
          },
@@ -281,7 +281,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
 diff --unified --recursive --new-file before/tests/Repository.py after/tests/Repository.py
 --- before/tests/Repository.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/tests/Repository.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -99,16 +99,21 @@
+@@ -███,██ +███,██ @@
          self.assertEqual(r.milestones_url, "")
          self.assertEqual(r.mirror_url, "")
          self.assertEqual(r.name, "")
@@ -303,7 +303,7 @@ diff --unified --recursive --new-file before/tests/Repository.py after/tests/Rep
          self.assertEqual(r.squash_merge_commit_message, "")
          self.assertEqual(r.squash_merge_commit_title, "")
          self.assertEqual(r.ssh_url, "")
-@@ -116,6 +121,7 @@
+@@ -███,██ +███,██ @@
          self.assertEqual(r.stargazers_url, "")
          self.assertEqual(r.starred_at, "")
          self.assertEqual(r.statuses_url, "")

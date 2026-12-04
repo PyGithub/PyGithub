@@ -1,7 +1,7 @@
 diff --unified --recursive --new-file before/github/Repository.py after/github/Repository.py
 --- before/github/Repository.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/github/Repository.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -0,0 +1,784 @@
+@@ -███,██ +███,██ @@
 +############################ Copyrights and license ############################
 +#                                                                              #
 +#                                                                              #
@@ -789,7 +789,7 @@ diff --unified --recursive --new-file before/github/Repository.py after/github/R
 diff --unified --recursive --new-file before/openapi.index after/openapi.index
 --- before/openapi.index	YYYY-MM-DD HH:MM:SS +0000
 +++ after/openapi.index	YYYY-MM-DD HH:MM:SS +0000
-@@ -1370,6 +1370,1638 @@
+@@ -███,██ +███,██ @@
        ],
        "test_filename": "tests/Reaction.py"
      },
@@ -2428,7 +2428,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
      "_BadAttribute": {
        "bases": [
          "Attribute"
-@@ -1469,7 +3101,8 @@
+@@ -███,██ +███,██ @@
          "NamedUser",
          "NamedUserSearchResult",
          "NonCompletableGithubObject",
@@ -2438,7 +2438,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
        ],
        "Attribute": [
          "_BadAttribute",
-@@ -1480,7 +3113,8 @@
+@@ -███,██ +███,██ @@
          "CompletableGithubObjectWithPaginatedProperty",
          "IssueComment",
          "NamedUser",
@@ -2448,7 +2448,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
        ],
        "GithubObject": [
          "CompletableGithubObject",
-@@ -1489,7 +3123,8 @@
+@@ -███,██ +███,██ @@
          "NamedUser",
          "NamedUserSearchResult",
          "NonCompletableGithubObject",
@@ -2458,7 +2458,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
        ],
        "NamedUser": [
          "NamedUserSearchResult"
-@@ -2166,6 +3801,9 @@
+@@ -███,██ +███,██ @@
        "/components/schemas/reaction": [
          "Reaction"
        ],
@@ -2471,7 +2471,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
 diff --unified --recursive --new-file before/tests/Repository.py after/tests/Repository.py
 --- before/tests/Repository.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/tests/Repository.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -0,0 +1,132 @@
+@@ -███,██ +███,██ @@
 +############################ Copyrights and license ############################
 +#                                                                              #
 +#                                                                              #
