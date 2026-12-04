@@ -1,7 +1,7 @@
 diff --unified --recursive --new-file before/github/NamedUser.py after/github/NamedUser.py
 --- before/github/NamedUser.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/github/NamedUser.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -78,6 +78,7 @@
+@@ -███,██ +███,██ @@
          self._received_events_url: Attribute[str] = NotSet
          self._repos_url: Attribute[str] = NotSet
          self._site_admin: Attribute[bool] = NotSet
@@ -9,7 +9,7 @@ diff --unified --recursive --new-file before/github/NamedUser.py after/github/Na
          self._starred_url: Attribute[str] = NotSet
          self._subscriptions_url: Attribute[str] = NotSet
          self._total_private_repos: Attribute[int] = NotSet
-@@ -246,6 +247,11 @@
+@@ -███,██ +███,██ @@
          return self._site_admin.value
  
      @property
@@ -21,7 +21,7 @@ diff --unified --recursive --new-file before/github/NamedUser.py after/github/Na
      def starred_url(self) -> str:
          self._completeIfNotSet(self._starred_url)
          return self._starred_url.value
-@@ -344,6 +350,8 @@
+@@ -███,██ +███,██ @@
              self._repos_url = self._makeStringAttribute(attributes["repos_url"])
          if "site_admin" in attributes:  # pragma no branch
              self._site_admin = self._makeBoolAttribute(attributes["site_admin"])
@@ -33,7 +33,7 @@ diff --unified --recursive --new-file before/github/NamedUser.py after/github/Na
 diff --unified --recursive --new-file before/openapi.index after/openapi.index
 --- before/openapi.index	YYYY-MM-DD HH:MM:SS +0000
 +++ after/openapi.index	YYYY-MM-DD HH:MM:SS +0000
-@@ -987,6 +987,22 @@
+@@ -███,██ +███,██ @@
              }
            }
          },
@@ -59,7 +59,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
 diff --unified --recursive --new-file before/tests/NamedUser.py after/tests/NamedUser.py
 --- before/tests/NamedUser.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/tests/NamedUser.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -69,6 +69,7 @@
+@@ -███,██ +███,██ @@
          self.assertEqual(nu.received_events_url, "")
          self.assertEqual(nu.repos_url, "")
          self.assertEqual(nu.site_admin, False)

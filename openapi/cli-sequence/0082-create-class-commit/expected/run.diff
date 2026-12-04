@@ -1,7 +1,7 @@
 diff --unified --recursive --new-file before/github/Commit.py after/github/Commit.py
 --- before/github/Commit.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/github/Commit.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -0,0 +1,145 @@
+@@ -███,██ +███,██ @@
 +############################ Copyrights and license ############################
 +#                                                                              #
 +#                                                                              #
@@ -150,7 +150,7 @@ diff --unified --recursive --new-file before/github/Commit.py after/github/Commi
 diff --unified --recursive --new-file before/openapi.index after/openapi.index
 --- before/openapi.index	YYYY-MM-DD HH:MM:SS +0000
 +++ after/openapi.index	YYYY-MM-DD HH:MM:SS +0000
-@@ -28,6 +28,377 @@
+@@ -███,██ +███,██ @@
        "schemas": [],
        "test_filename": "tests/GithubObject.py"
      },
@@ -528,7 +528,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
      "CompletableGithubObject": {
        "bases": [
          "GithubObject",
-@@ -4259,6 +4630,7 @@
+@@ -███,██ +███,██ @@
    "indices": {
      "class_to_descendants": {
        "ABC": [
@@ -536,7 +536,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          "CompletableGithubObject",
          "CompletableGithubObjectWithPaginatedProperty",
          "GitAuthor",
-@@ -4277,13 +4649,18 @@
+@@ -███,██ +███,██ @@
          "_ValuedAttribute"
        ],
        "CompletableGithubObject": [
@@ -555,7 +555,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          "CompletableGithubObject",
          "CompletableGithubObjectWithPaginatedProperty",
          "GitAuthor",
-@@ -4980,15 +5357,25 @@
+@@ -███,██ +███,██ @@
        ]
      },
      "schema_to_classes": {
@@ -584,7 +584,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
 diff --unified --recursive --new-file before/tests/Commit.py after/tests/Commit.py
 --- before/tests/Commit.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/tests/Commit.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -0,0 +1,51 @@
+@@ -███,██ +███,██ @@
 +############################ Copyrights and license ############################
 +#                                                                              #
 +#                                                                              #

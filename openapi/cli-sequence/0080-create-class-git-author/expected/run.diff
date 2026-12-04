@@ -1,7 +1,7 @@
 diff --unified --recursive --new-file before/github/GitAuthor.py after/github/GitAuthor.py
 --- before/github/GitAuthor.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/github/GitAuthor.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -0,0 +1,80 @@
+@@ -███,██ +███,██ @@
 +############################ Copyrights and license ############################
 +#                                                                              #
 +#                                                                              #
@@ -85,7 +85,7 @@ diff --unified --recursive --new-file before/github/GitAuthor.py after/github/Gi
 diff --unified --recursive --new-file before/openapi.index after/openapi.index
 --- before/openapi.index	YYYY-MM-DD HH:MM:SS +0000
 +++ after/openapi.index	YYYY-MM-DD HH:MM:SS +0000
-@@ -112,6 +112,130 @@
+@@ -███,██ +███,██ @@
        "schemas": [],
        "test_filename": "tests/GithubObject.py"
      },
@@ -216,7 +216,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
      "GithubObject": {
        "bases": [
          "ABC"
-@@ -3844,6 +3968,7 @@
+@@ -███,██ +███,██ @@
        "ABC": [
          "CompletableGithubObject",
          "CompletableGithubObjectWithPaginatedProperty",
@@ -224,7 +224,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          "GithubObject",
          "IssueComment",
          "NamedUser",
-@@ -3867,6 +3992,7 @@
+@@ -███,██ +███,██ @@
        "GithubObject": [
          "CompletableGithubObject",
          "CompletableGithubObjectWithPaginatedProperty",
@@ -232,7 +232,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          "IssueComment",
          "NamedUser",
          "NamedUserSearchResult",
-@@ -3878,6 +4004,7 @@
+@@ -███,██ +███,██ @@
          "NamedUserSearchResult"
        ],
        "NonCompletableGithubObject": [
@@ -240,7 +240,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          "Reaction"
        ],
        "Protocol": [
-@@ -4557,6 +4684,9 @@
+@@ -███,██ +███,██ @@
        ]
      },
      "schema_to_classes": {
@@ -250,7 +250,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
        "/components/schemas/full-repository": [
          "Repository"
        ],
-@@ -4566,6 +4696,15 @@
+@@ -███,██ +███,██ @@
        "/components/schemas/minimal-repository": [
          "Repository"
        ],
@@ -266,7 +266,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
        "/components/schemas/nullable-simple-user": [
          "NamedUser"
        ],
-@@ -4578,6 +4717,12 @@
+@@ -███,██ +███,██ @@
        "/components/schemas/repository": [
          "Repository"
        ],
@@ -282,7 +282,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
 diff --unified --recursive --new-file before/tests/GitAuthor.py after/tests/GitAuthor.py
 --- before/tests/GitAuthor.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/tests/GitAuthor.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -0,0 +1,43 @@
+@@ -███,██ +███,██ @@
 +############################ Copyrights and license ############################
 +#                                                                              #
 +#                                                                              #

@@ -1,7 +1,7 @@
 diff --unified --recursive --new-file before/github/Commit.py after/github/Commit.py
 --- before/github/Commit.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/github/Commit.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -27,13 +27,17 @@
+@@ -███,██ +███,██ @@
  
  from github.GithubObject import CompletableGithubObjectWithPaginatedProperty
  from github.GithubObject import Attribute, NotSet
@@ -19,7 +19,7 @@ diff --unified --recursive --new-file before/github/Commit.py after/github/Commi
      pass
  
  
-@@ -175,3 +179,52 @@
+@@ -███,██ +███,██ @@
          if "verification" in attributes:  # pragma no branch
              self._verification = self._makeDictAttribute(attributes["verification"])
  
@@ -75,7 +75,7 @@ diff --unified --recursive --new-file before/github/Commit.py after/github/Commi
 diff --unified --recursive --new-file before/github/Items.py after/github/Items.py
 --- before/github/Items.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/github/Items.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -0,0 +1,88 @@
+@@ -███,██ +███,██ @@
 +############################ Copyrights and license ############################
 +#                                                                              #
 +#                                                                              #
@@ -167,7 +167,7 @@ diff --unified --recursive --new-file before/github/Items.py after/github/Items.
 diff --unified --recursive --new-file before/openapi.index after/openapi.index
 --- before/openapi.index	YYYY-MM-DD HH:MM:SS +0000
 +++ after/openapi.index	YYYY-MM-DD HH:MM:SS +0000
-@@ -509,6 +509,81 @@
+@@ -███,██ +███,██ @@
        ],
        "test_filename": "tests/Commit.py"
      },
@@ -249,7 +249,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
      "CompletableGithubObject": {
        "bases": [
          "GithubObject",
-@@ -1375,6 +1450,132 @@
+@@ -███,██ +███,██ @@
        ],
        "test_filename": "tests/IssueComment.py"
      },
@@ -382,7 +382,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
      "NamedUser": {
        "bases": [
          "CompletableGithubObject"
-@@ -4741,12 +4942,14 @@
+@@ -███,██ +███,██ @@
      "class_to_descendants": {
        "ABC": [
          "Commit",
@@ -397,7 +397,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          "NamedUser",
          "NamedUserSearchResult",
          "NonCompletableGithubObject",
-@@ -4758,8 +4961,12 @@
+@@ -███,██ +███,██ @@
          "_NotSetType",
          "_ValuedAttribute"
        ],
@@ -410,7 +410,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          "CompletableGithubObjectWithPaginatedProperty",
          "IssueComment",
          "NamedUser",
-@@ -4767,15 +4974,18 @@
+@@ -███,██ +███,██ @@
          "Repository"
        ],
        "CompletableGithubObjectWithPaginatedProperty": [
@@ -430,7 +430,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          "NamedUser",
          "NamedUserSearchResult",
          "NonCompletableGithubObject",
-@@ -4788,6 +4998,7 @@
+@@ -███,██ +███,██ @@
        "NonCompletableGithubObject": [
          "GitAuthor",
          "GitCommit",
@@ -438,7 +438,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
          "Reaction"
        ],
        "Protocol": [
-@@ -5470,6 +5681,9 @@
+@@ -███,██ +███,██ @@
        "/components/schemas/commit": [
          "Commit"
        ],
@@ -448,7 +448,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
        "/components/schemas/commit-search-result-item/properties/commit": [
          "Commit",
          "GitCommit"
-@@ -5519,6 +5733,9 @@
+@@ -███,██ +███,██ @@
        "/components/schemas/repository": [
          "Repository"
        ],
@@ -461,7 +461,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
 diff --unified --recursive --new-file before/tests/Commit.py after/tests/Commit.py
 --- before/tests/Commit.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/tests/Commit.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -53,3 +53,29 @@
+@@ -███,██ +███,██ @@
          self.assertEqual(c.tree, "dict[str, Any]")
          self.assertEqual(c.url, "")
          self.assertEqual(c.verification, "dict[str, Any]")
@@ -494,7 +494,7 @@ diff --unified --recursive --new-file before/tests/Commit.py after/tests/Commit.
 diff --unified --recursive --new-file before/tests/Items.py after/tests/Items.py
 --- before/tests/Items.py	YYYY-MM-DD HH:MM:SS +0000
 +++ after/tests/Items.py	YYYY-MM-DD HH:MM:SS +0000
-@@ -0,0 +1,45 @@
+@@ -███,██ +███,██ @@
 +############################ Copyrights and license ############################
 +#                                                                              #
 +#                                                                              #
