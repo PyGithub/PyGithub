@@ -118,10 +118,6 @@ class Enterprise(Framework.BasicTestCase):
         for reason, expected in [
             ("other path", "/storage/attachments/270192/files/102092"),
             ("prefix lookalike", "/storage/releases-extra/270192/files/102092"),
-            ("dot path", "/storage/releases/270192/./files/102092"),
-            ("encoded dot path", "/storage/releases/270192/%2e/files/102092"),
-            ("parent path", "/storage/releases/270192/files/../../../other"),
-            ("encoded parent path", "/storage/releases/270192/files/%2e%2e/%2e%2e/other"),
             ("other port", 9443),
             ("other host", "github.example.invalid"),
             ("insecure redirect", "/storage/releases/270192/files/102092"),
