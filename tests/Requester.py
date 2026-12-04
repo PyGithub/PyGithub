@@ -9,6 +9,7 @@
 # Copyright 2025 Jakub Smolar <jakub.smolar@scylladb.com>                      #
 # Copyright 2025 Timothy Klopotoski <tklopotoski@ebsco.com>                    #
 # Copyright 2026 Enrico Minack <github@enrico.minack.dev>                      #
+# Copyright 2026 Noethix <ryuga.rago1111@gmail.com>                            #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -28,11 +29,16 @@
 #                                                                              #
 ################################################################################
 
+from __future__ import annotations
+
 import contextlib
+import json
+import pickle
 from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 import github
+from github import Consts
 from github import Requester as gr
 
 from . import Framework
@@ -73,6 +79,7 @@ class Requester(Framework.TestCase):
             # v3: this should not be the default value, so if this has been changed in v3,
             # change it here is well
             lazy=True,
+            api_version="version",
         )
         kwargs = requester.kwargs
 
@@ -92,6 +99,7 @@ class Requester(Framework.TestCase):
                 seconds_between_requests=1.2,
                 seconds_between_writes=3.4,
                 lazy=True,
+                api_version="version",
             ),
         )
 
@@ -127,6 +135,7 @@ class Requester(Framework.TestCase):
             # v3: this should not be the default value, so if this has been changed in v3,
             # change it here is well
             lazy=True,
+            api_version="version",
         )
 
         # create a copy with different auth
@@ -148,8 +157,83 @@ class Requester(Framework.TestCase):
                 seconds_between_requests=1.2,
                 seconds_between_writes=3.4,
                 lazy=True,
+                api_version="version",
             ),
         )
+
+    def testApiVersion(self):
+        def requester(version: str | None) -> gr.Requester:
+            return gr.Requester(
+                auth=None,
+                base_url=Consts.DEFAULT_BASE_URL,
+                timeout=Consts.DEFAULT_TIMEOUT,
+                user_agent=Consts.DEFAULT_USER_AGENT,
+                per_page=Consts.DEFAULT_PER_PAGE,
+                verify=True,
+                retry=github.GithubRetry(),
+                pool_size=None,
+                api_version=version,
+            )
+
+        for api_version in [None, Consts.API_VERSION_2022_11_28, Consts.API_VERSION_2026_03_10, "version"]:
+            r = requester(api_version)
+            self.assertEqual(r.api_version, api_version)
+
+            with self.captureRequests() as requests:
+                # endpoint /rate_limit should contain the item "rate" for version "2022-11-28", but not for later versions
+                # json = r.requestJson("GET", "/rate_limit")
+                json = r.requestJson("GET", "/repos/PyGithub/PyGithub")
+
+            self.assertIsNotNone(json)
+            status, header, body = json
+            self.assertEqual(status, 200)
+            # you would expect the endpoint to fail for unknown / unsupported versions
+            # and return "x-github-api-version-selected": api_version for supported ones
+            # if api_version in [Consts.API_VERSION_2022_11_28, Consts.API_VERSION_2026_03_10]:
+            #    self.assertEqual(header.get("x-github-api-version-selected"), api_version)
+            # else:
+            self.assertEqual(header.get("x-github-api-version-selected"), "2022-11-28")
+            self.assertIn('"id":3544490,', body)
+
+            self.assertEqual(len(requests), 1)
+            request_headers = requests[0].request_headers
+            if api_version is None:
+                self.assertNotIn(Consts.headerApiVersion, request_headers)
+            else:
+                self.assertEqual(request_headers.get(Consts.headerApiVersion), api_version)
+
+    def testWithApiVersion(self):
+        r = gr.Requester(
+            auth=None,
+            base_url=Consts.DEFAULT_BASE_URL,
+            timeout=Consts.DEFAULT_TIMEOUT,
+            user_agent=Consts.DEFAULT_USER_AGENT,
+            per_page=Consts.DEFAULT_PER_PAGE,
+            verify=True,
+            retry=github.GithubRetry(),
+            pool_size=None,
+            api_version=None,
+        )
+        self.assertIsNone(r.api_version)
+
+        r2 = r.withApiVersion(None)
+        self.assertIs(r2, r)
+
+        r3 = r2.withApiVersion("version")
+        self.assertIsNot(r3, r2)
+        self.assertEqual(r3.api_version, "version")
+
+        r4 = r3.withApiVersion("version")
+        self.assertIs(r4, r3)
+
+        r5 = r4.withApiVersion("version2")
+        self.assertIsNot(r5, r4)
+        self.assertEqual(r5.api_version, "version2")
+
+        r6 = r5.withApiVersion(None)
+        self.assertIsNot(r6, r5)
+        self.assertIsNot(r6, r)
+        self.assertIsNone(r6.api_version)
 
     def testGetParametersOfUrl(self):
         self.assertEqual({}, gr.Requester.get_parameters_of_url("https://github.com/api"))
@@ -183,6 +267,10 @@ class Requester(Framework.TestCase):
         self.assertEqual(
             "https://github.com/api?item=3&item=4",
             gr.Requester.add_parameters_to_url("https://github.com/api?item=1&item=2&item=3", {"item": [3, 4]}),
+        )
+        self.assertEqual(
+            "https://github.com/api?all=true&participating=false",
+            gr.Requester.add_parameters_to_url("https://github.com/api", {"all": True, "participating": False}),
         )
 
     def testCloseGithub(self):
@@ -263,6 +351,29 @@ class Requester(Framework.TestCase):
         self.assertEqual(gh.get_repo("PyGithub/PyGithub").name, "PyGithub")
         self.logger.info.assert_called_once_with(
             "Following Github server redirection from /api/v3/repos/PyGithub/PyGithub to /repos/PyGithub/PyGithub"
+        )
+
+    def testRedirectionKeepsQueryParameters(self):
+        # replay data forged
+        repo = self.g.withLazy(True).get_repo("EnricoMi/test")
+        issues = repo.get_issues(state="closed")
+        self.assertListKeyEqual(issues, lambda i: i.number, [1])
+        self.logger.info.assert_called_once_with(
+            "Following Github server redirection from /repos/EnricoMi/test/issues?state=closed "
+            "to /repositories/638123443/issues?state=closed"
+        )
+
+    def testSelfRedirectionWithQueryParameters(self):
+        # replay data forged
+        repo = self.g.withLazy(True).get_repo("EnricoMi/test")
+        with self.assertRaises(RuntimeError) as exc:
+            list(repo.get_issues(state="closed"))
+        self.assertEqual(
+            exc.exception.args,
+            (
+                "Github server redirected https://api.github.com/repos/EnricoMi/test/issues?state=closed "
+                "to itself, stopped following this recursive redirection",
+            ),
         )
 
     def testHostnameHasDomain(self):
@@ -370,23 +481,33 @@ class Requester(Framework.TestCase):
             self.assertEqual(exc.exception.args, (arg,))
 
     def testMakeAbsoluteUrl(self):
-        # default github.com requester
+        # default github.com requester (empty prefix)
         requester = self.g.requester
-        assert "/api/v3/request", requester.__makeAbsoluteUrl("/request")
-        assert "/api/v3/request", requester.__makeAbsoluteUrl("/request?param=value")
-        assert "/api/v3/request", requester.__makeAbsoluteUrl("https://github.com/api/v3/request")
-        assert "/api/v3/request", requester.__makeAbsoluteUrl("https://github.com/api/v3/request?param=value")
-        assert "/request", requester.__makeAbsoluteUrl("https://github.com/request?param=value")
+        self.assertEqual("/request", requester.__makeAbsoluteUrl("/request"))
+        self.assertEqual("/request?param=value", requester.__makeAbsoluteUrl("/request?param=value"))
+        self.assertEqual("/request", requester.__makeAbsoluteUrl("https://github.com/request"))
+        self.assertEqual("/request?param=value", requester.__makeAbsoluteUrl("https://github.com/request?param=value"))
 
-        # custom (Enterprise) requester with different prefix
+        # default base_url with a trailing slash must not produce a doubled slash
+        requester = github.Github(base_url="https://api.github.com/").requester
+        self.assertEqual("/request", requester.__makeAbsoluteUrl("/request"))
+        self.assertEqual("/request?param=value", requester.__makeAbsoluteUrl("/request?param=value"))
+
+        # GHE requester with /api/v3 prefix and a trailing slash
+        requester = github.Github(base_url="https://ghe.example.com/api/v3/").requester
+        self.assertEqual("/api/v3/request", requester.__makeAbsoluteUrl("/request"))
+        self.assertEqual("/api/v3/request?param=value", requester.__makeAbsoluteUrl("/request?param=value"))
+
+        # custom (Enterprise) requester with different prefix and a trailing slash
         requester = github.Github(base_url="https://api.enterprise.ghe.com/github-api/").requester
-        assert "/github-api/request", requester.__makeAbsoluteUrl("/request")
-        assert "/github-api/request", requester.__makeAbsoluteUrl("/request?param=value")
-        assert "/github-api/request", requester.__makeAbsoluteUrl("https://api.enterprise.ghe.com/github-api/request")
-        assert "/github-api/request", requester.__makeAbsoluteUrl(
-            "https://api.enterprise.ghe.com/github-api/request?param=value"
+        self.assertEqual("/github-api/request", requester.__makeAbsoluteUrl("/request"))
+        self.assertEqual("/github-api/request?param=value", requester.__makeAbsoluteUrl("/request?param=value"))
+        # absolute URLs returned by the server (pagination links) pass through unchanged
+        self.assertEqual(
+            "/github-api/request",
+            requester.__makeAbsoluteUrl("https://api.enterprise.ghe.com/github-api/request"),
         )
-        assert "/request", requester.__makeAbsoluteUrl("https://github.com/request?param=value")
+        self.assertEqual("/request?param=value", requester.__makeAbsoluteUrl("https://github.com/request?param=value"))
 
     PrimaryRateLimitErrors = [
         "API rate limit exceeded for x.x.x.x. (But here's the good news: Authenticated requests get a higher rate limit. Check out the documentation for more details.)",
@@ -431,6 +552,328 @@ class Requester(Framework.TestCase):
             self.assertEqual(exception.data, data)
         self.assertEqual(exception.headers, headers)
         self.assertEqual(str(exception), string)
+
+    def _requestWithHeaders(self, requester, headers):
+        with mock.patch.object(requester, "_Requester__requestRaw", return_value=(200, headers, "{}")):
+            requester.requestJsonAndCheck("GET", "/some/path")
+
+    @staticmethod
+    def _rateLimitHeaders(resource, limit, remaining, used, reset):
+        return {
+            "x-ratelimit-limit": limit,
+            "x-ratelimit-remaining": remaining,
+            "x-ratelimit-used": used,
+            "x-ratelimit-reset": reset,
+            "x-ratelimit-resource": resource,
+        }
+
+    def assertRate(self, rate, limit, remaining, used, reset):
+        self.assertEqual(rate.limit, limit)
+        self.assertEqual(rate.remaining, remaining)
+        self.assertEqual(rate.used, used)
+        self.assertEqual(rate.reset, datetime.fromtimestamp(reset, tz=timezone.utc))
+
+    def testCurrentRateLimitsWithoutResponses(self):
+        overview = self.g.requester.current_rate_limits
+        self.assertIsInstance(overview, github.RateLimitOverview.RateLimitOverview)
+        self.assertIsNone(overview.rate)
+        self.assertIsNone(overview.resources.core)
+        self.assertIsNone(overview.resources.search)
+
+    def testCurrentRateLimitsKeepsResourcesApart(self):
+        requester = self.g.requester
+        self._requestWithHeaders(requester, self._rateLimitHeaders("core", "5000", "4999", "1", "1700000000"))
+        self._requestWithHeaders(requester, self._rateLimitHeaders("search", "30", "29", "1", "1700000060"))
+
+        overview = requester.current_rate_limits
+        self.assertRate(overview.rate, 5000, 4999, 1, 1700000000)
+        self.assertRate(overview.resources.core, 5000, 4999, 1, 1700000000)
+        self.assertRate(overview.resources.search, 30, 29, 1, 1700000060)
+        self.assertIsNone(overview.resources.graphql)
+
+    def testCurrentRateLimitsProvidesLatestValues(self):
+        requester = self.g.requester
+        self._requestWithHeaders(requester, self._rateLimitHeaders("core", "5000", "4999", "1", "1700000000"))
+        earlier = requester.current_rate_limits
+
+        self._requestWithHeaders(requester, self._rateLimitHeaders("core", "5000", "4998", "2", "1700000000"))
+        self.assertRate(requester.current_rate_limits.resources.core, 5000, 4998, 2, 1700000000)
+
+        # an overview earlier provided is a snapshot, it does not change with later responses
+        self.assertRate(earlier.resources.core, 5000, 4999, 1, 1700000000)
+
+    def testCurrentRateLimitsWithoutCoreResource(self):
+        requester = self.g.requester
+        self._requestWithHeaders(requester, self._rateLimitHeaders("graphql", "5000", "4900", "100", "1700000000"))
+
+        overview = requester.current_rate_limits
+        self.assertIsNone(overview.rate)
+        self.assertRate(overview.resources.graphql, 5000, 4900, 100, 1700000000)
+
+    def testCurrentRateLimitsWithFloatHeaderValues(self):
+        requester = self.g.requester
+        self._requestWithHeaders(requester, self._rateLimitHeaders("core", "5000.0", "4999.0", "1.0", "1700000000.0"))
+        self.assertRate(requester.current_rate_limits.resources.core, 5000, 4999, 1, 1700000000)
+
+    def testCurrentRateLimitsWithoutUsedHeader(self):
+        requester = self.g.requester
+        headers = self._rateLimitHeaders("core", "5000", "4999", "1", "1700000000")
+        del headers["x-ratelimit-used"]
+        self._requestWithHeaders(requester, headers)
+
+        core = requester.current_rate_limits.resources.core
+        self.assertEqual(core.remaining, 4999)
+        self.assertIsNone(core.used)
+
+    def testCurrentRateLimitsIgnoresResponsesWithoutResource(self):
+        requester = self.g.requester
+        headers = self._rateLimitHeaders("core", "5000", "4999", "1", "1700000000")
+        del headers["x-ratelimit-resource"]
+        self._requestWithHeaders(requester, headers)
+        self._requestWithHeaders(requester, {})
+
+        self.assertIsNone(requester.current_rate_limits.resources.core)
+        self.assertEqual(requester.rate_limiting, (4999, 5000))
+
+    def testCurrentRateLimitsWithUnknownResource(self):
+        requester = self.g.requester
+        self._requestWithHeaders(requester, self._rateLimitHeaders("new_resource", "10", "9", "1", "1700000000"))
+
+        overview = requester.current_rate_limits
+        self.assertIsNone(overview.resources.core)
+        self.assertEqual(overview.raw_data["resources"]["new_resource"]["remaining"], 9)
+
+    def testCurrentRateLimitsRawDataIsIndependent(self):
+        requester = self.g.requester
+        self._requestWithHeaders(requester, self._rateLimitHeaders("core", "5000", "4999", "1", "1700000000"))
+
+        requester.current_rate_limits.raw_data["resources"]["core"]["remaining"] = 0
+        self.assertEqual(requester.current_rate_limits.resources.core.remaining, 4999)
+
+    def testCurrentRateLimitsAfterPickle(self):
+        requester = self.g.requester
+        self._requestWithHeaders(requester, self._rateLimitHeaders("core", "5000", "4999", "1", "1700000000"))
+        restored = pickle.loads(pickle.dumps(requester))
+        self.assertRate(restored.current_rate_limits.resources.core, 5000, 4999, 1, 1700000000)
+
+    def _getRateLimits(self, requester, body):
+        headers = self._rateLimitHeaders("core", "5000", "4990", "10", "1700000000")
+        with mock.patch.object(
+            requester, "_Requester__requestRaw", return_value=(200, headers, json.dumps(body))
+        ) as raw:
+            result = requester.get_rate_limits()
+        raw.assert_called_once()
+        self.assertEqual(raw.call_args.args[1:3], ("GET", "/rate_limit"))
+        return result
+
+    RATE_LIMIT_BODY = {
+        "resources": {
+            "core": {"limit": 5000, "used": 10, "remaining": 4990, "reset": 1700000000},
+            "search": {"limit": 30, "used": 2, "remaining": 28, "reset": 1700000060},
+        }
+    }
+
+    def testCurrentRateLimitsSharedWithDerivedRequesters(self):
+        requester = self.g.requester
+        self._requestWithHeaders(requester, self._rateLimitHeaders("core", "5000", "4999", "1", "1700000000"))
+
+        for name, derived in [
+            ("withLazy", requester.withLazy(not requester.is_lazy)),
+            ("withApiVersion", requester.withApiVersion("2026-03-10")),
+            ("chained", requester.withLazy(not requester.is_lazy).withApiVersion("2026-03-10")),
+        ]:
+            with self.subTest(name):
+                self.assertIsNot(derived, requester)
+
+                # known values are available to the derived requester
+                self.assertRate(derived.current_rate_limits.resources.core, 5000, 4999, 1, 1700000000)
+
+                # values seen by the derived requester are available to the original requester, and vice versa
+                self._requestWithHeaders(derived, self._rateLimitHeaders("search", "30", "29", "1", "1700000060"))
+                self.assertRate(requester.current_rate_limits.resources.search, 30, 29, 1, 1700000060)
+                self._requestWithHeaders(requester, self._rateLimitHeaders("search", "30", "28", "2", "1700000060"))
+                self.assertRate(derived.current_rate_limits.resources.search, 30, 28, 2, 1700000060)
+
+    def testCurrentRateLimitsSharedWithGithubWithLazy(self):
+        for lazy in [True, False]:
+            with self.subTest(lazy=lazy):
+                g = github.Github(auth=github.Auth.Token("token"))
+                self._assertCurrentRateLimitsShared(g.requester, g.withLazy(lazy).requester)
+
+    def testCurrentRateLimitsSharedWithGithubIntegrationWithLazy(self):
+        for lazy in [True, False]:
+            with self.subTest(lazy=lazy):
+                gi = github.GithubIntegration(auth=github.Auth.AppAuth(APP_ID, PRIVATE_KEY))
+                self._assertCurrentRateLimitsShared(gi.requester, gi.withLazy(lazy).requester)
+
+    def _assertCurrentRateLimitsShared(self, requester, derived):
+        self.assertIsNot(derived, requester)
+        self._requestWithHeaders(requester, self._rateLimitHeaders("core", "5000", "4999", "1", "1700000000"))
+        self.assertRate(derived.current_rate_limits.resources.core, 5000, 4999, 1, 1700000000)
+        self._requestWithHeaders(derived, self._rateLimitHeaders("search", "30", "29", "1", "1700000060"))
+        self.assertRate(requester.current_rate_limits.resources.search, 30, 29, 1, 1700000060)
+
+    def testCurrentRateLimitsOfObjectFromGithubWithLazy(self):
+        self._requestWithHeaders(self.g.requester, self._rateLimitHeaders("core", "5000", "4999", "1", "1700000000"))
+        repo = self.g.withLazy(True).get_repo("lazy/repo")
+        self.assertRate(repo.current_rate_limits.resources.core, 5000, 4999, 1, 1700000000)
+
+    def testUseCurrentRateLimits(self):
+        requester = self.g.requester
+        other = requester.withAuth(github.Auth.Token("other token"))
+        self._requestWithHeaders(requester, self._rateLimitHeaders("core", "5000", "4999", "1", "1700000000"))
+        self._requestWithHeaders(other, self._rateLimitHeaders("search", "30", "29", "1", "1700000060"))
+
+        other.useCurrentRateLimits(requester)
+
+        # the requester drops its own values
+        self.assertRate(other.current_rate_limits.resources.core, 5000, 4999, 1, 1700000000)
+        self.assertIsNone(other.current_rate_limits.resources.search)
+
+    def testCurrentRateLimitsOfLazyObject(self):
+        requester = self.g.requester
+        self.assertFalse(requester.is_lazy)
+        self._requestWithHeaders(requester, self._rateLimitHeaders("core", "5000", "4999", "1", "1700000000"))
+
+        user = self.g.get_user("login", lazy=True)
+        self.assertIsNot(user.requester, requester)
+        self.assertRate(user.current_rate_limits.resources.core, 5000, 4999, 1, 1700000000)
+
+    def testCurrentRateLimitsOfGithub(self):
+        g = github.Github(auth=github.Auth.Token("token"))
+        self.assertIsNone(g.current_rate_limits.resources.core)
+        self._requestWithHeaders(g.requester, self._rateLimitHeaders("core", "5000", "4999", "1", "1700000000"))
+        self.assertRate(g.current_rate_limits.resources.core, 5000, 4999, 1, 1700000000)
+
+    def testCurrentRateLimitsOfGithubIntegration(self):
+        gi = github.GithubIntegration(auth=github.Auth.AppAuth(APP_ID, PRIVATE_KEY))
+        self.assertIsNone(gi.current_rate_limits.resources.core)
+        self._requestWithHeaders(gi.requester, self._rateLimitHeaders("core", "5000", "4999", "1", "1700000000"))
+        self.assertRate(gi.current_rate_limits.resources.core, 5000, 4999, 1, 1700000000)
+
+    def testCurrentRateLimitsSharingByArgument(self):
+        requester = self.g.requester
+        self._requestWithHeaders(requester, self._rateLimitHeaders("core", "5000", "4999", "1", "1700000000"))
+
+        for arguments, shared in [
+            (dict(auth=github.Auth.Token("other token")), False),
+            (dict(auth=None), False),
+            (dict(base_url="https://github.example.com/api/v3"), False),
+            (dict(auth=github.Auth.Token("other token"), base_url="https://github.example.com/api/v3"), False),
+            (dict(timeout=1), True),
+            (dict(user_agent="agent"), True),
+            (dict(per_page=1), True),
+            (dict(verify=False), True),
+            (dict(retry=1), True),
+            (dict(pool_size=1), True),
+            (dict(seconds_between_requests=1.0), True),
+            (dict(seconds_between_writes=1.0), True),
+            (dict(lazy=True), True),
+            (dict(api_version="2026-03-10"), True),
+        ]:
+            with self.subTest(arguments=sorted(arguments)):
+                other = requester._Requester__withArguments(**arguments)
+                self.assertIsNot(other, requester)
+                core = other.current_rate_limits.resources.core
+                if shared:
+                    self.assertRate(core, 5000, 4999, 1, 1700000000)
+                else:
+                    self.assertIsNone(core)
+
+    def testCurrentRateLimitsNotSharedAcrossAuthentications(self):
+        requester = self.g.requester
+        self._requestWithHeaders(requester, self._rateLimitHeaders("core", "5000", "4999", "1", "1700000000"))
+
+        other = requester.withAuth(github.Auth.Token("other token"))
+        self.assertIsNone(other.current_rate_limits.resources.core)
+
+        self._requestWithHeaders(other, self._rateLimitHeaders("search", "30", "29", "1", "1700000060"))
+        self.assertIsNone(requester.current_rate_limits.resources.search)
+
+        # a requester derived from another authentication shares with that authentication only
+        derived = other.withApiVersion("2026-03-10")
+        self.assertRate(derived.current_rate_limits.resources.search, 30, 29, 1, 1700000060)
+        self.assertIsNone(derived.current_rate_limits.resources.core)
+
+    def testGetRateLimitsUpdatesCurrentRateLimits(self):
+        requester = self.g.requester
+        self._requestWithHeaders(requester, self._rateLimitHeaders("core", "5000", "4999", "1", "1700000000"))
+        self._requestWithHeaders(requester, self._rateLimitHeaders("graphql", "5000", "4900", "100", "1700000000"))
+
+        self._getRateLimits(requester, self.RATE_LIMIT_BODY)
+
+        overview = requester.current_rate_limits
+        self.assertRate(overview.rate, 5000, 4990, 10, 1700000000)
+        self.assertRate(overview.resources.core, 5000, 4990, 10, 1700000000)
+        self.assertRate(overview.resources.search, 30, 28, 2, 1700000060)
+        # resources not contained in the response keep their values
+        self.assertRate(overview.resources.graphql, 5000, 4900, 100, 1700000000)
+
+        # later response headers replace these values
+        self._requestWithHeaders(requester, self._rateLimitHeaders("search", "30", "27", "3", "1700000060"))
+        self.assertRate(requester.current_rate_limits.resources.search, 30, 27, 3, 1700000060)
+
+    def testGetRateLimitsWithoutResources(self):
+        requester = self.g.requester
+        self._requestWithHeaders(requester, self._rateLimitHeaders("graphql", "5000", "4900", "100", "1700000000"))
+        self._getRateLimits(requester, {})
+        self.assertRate(requester.current_rate_limits.resources.graphql, 5000, 4900, 100, 1700000000)
+
+    def testGetRateLimitsDoesNotShareDataWithCurrentRateLimits(self):
+        requester = self.g.requester
+        result = self._getRateLimits(requester, self.RATE_LIMIT_BODY)
+
+        result.raw_data["resources"]["search"]["remaining"] = 0
+        self.assertEqual(requester.current_rate_limits.resources.search.remaining, 28)
+
+    def testCurrentRateLimitsGetRateLimit(self):
+        requester = self.g.requester
+        self._requestWithHeaders(requester, self._rateLimitHeaders("new_resource", "10", "9", "1", "1700000000"))
+        overview = requester.current_rate_limits
+
+        self.assertRate(overview.get_rate_limit("new_resource"), 10, 9, 1, 1700000000)
+        self.assertEqual(overview.get_rate_limit("new_resource").resource, "new_resource")
+        self.assertIsNone(overview.get_rate_limit("core"))
+
+    def testCurrentRateLimitsResource(self):
+        requester = self.g.requester
+        self._requestWithHeaders(requester, self._rateLimitHeaders("search", "30", "29", "1", "1700000060"))
+        self.assertEqual(requester.current_rate_limits.resources.search.resource, "search")
+
+    def testRateLimitOverviewUpdate(self):
+        requester = self.g.requester
+        self._requestWithHeaders(requester, self._rateLimitHeaders("core", "5000", "4999", "1", "1700000000"))
+        self._requestWithHeaders(requester, self._rateLimitHeaders("graphql", "5000", "4900", "100", "1700000000"))
+        overview = requester.current_rate_limits
+
+        headers = self._rateLimitHeaders("core", "5000", "4990", "10", "1700000000")
+        response = (200, headers, json.dumps(self.RATE_LIMIT_BODY))
+        with mock.patch.object(requester, "_Requester__requestRaw", return_value=response) as raw:
+            updated = overview.update()
+
+        raw.assert_called_once()
+        self.assertEqual(raw.call_args.args[1:3], ("GET", "/rate_limit"))
+
+        # the returned object provides what the response provides, which does not contain rate in later API versions
+        self.assertIsNot(updated, overview)
+        self.assertIsNone(updated.rate)
+        self.assertRate(updated.resources.core, 5000, 4990, 10, 1700000000)
+        self.assertRate(updated.resources.search, 30, 28, 2, 1700000060)
+        self.assertIsNone(updated.resources.graphql)
+        self.assertEqual(updated.raw_data["resources"], self.RATE_LIMIT_BODY["resources"])
+        self.assertEqual(updated.raw_headers, headers)
+
+        # the object itself does not change
+        self.assertRate(overview.rate, 5000, 4999, 1, 1700000000)
+        self.assertRate(overview.resources.core, 5000, 4999, 1, 1700000000)
+        self.assertRate(overview.resources.graphql, 5000, 4900, 100, 1700000000)
+        self.assertIsNone(overview.resources.search)
+
+        # the requester's values get updated, resources not contained in the response keep their values
+        current = requester.current_rate_limits
+        self.assertRate(current.resources.core, 5000, 4990, 10, 1700000000)
+        self.assertRate(current.resources.search, 30, 28, 2, 1700000060)
+        self.assertRate(current.resources.graphql, 5000, 4900, 100, 1700000000)
 
     def testShouldCreateBadCredentialsException(self):
         exc = self.g._Github__requester.createException(401, {"header": "value"}, {"message": "Bad credentials"})
@@ -578,9 +1021,10 @@ class RequesterThrottleTestCase(Framework.TestCase):
 
     @contextlib.contextmanager
     def mock_sleep(self):
-        with mock.patch("github.Requester.time.sleep", side_effect=self.sleep) as sleep_mock, mock.patch(
-            "github.Requester.datetime"
-        ) as datetime_mock:
+        with (
+            mock.patch("github.Requester.time.sleep", side_effect=self.sleep) as sleep_mock,
+            mock.patch("github.Requester.datetime") as datetime_mock,
+        ):
             datetime_mock.now = self.now
             yield sleep_mock
 

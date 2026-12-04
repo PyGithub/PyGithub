@@ -25,6 +25,8 @@
 # Copyright 2025 Enrico Minack <github@enrico.minack.dev>                      #
 # Copyright 2025 Nick McClorey <32378821+nickrmcclorey@users.noreply.github.com>#
 # Copyright 2026 Denis Blanchette <dblanchette@coveo.com>                      #
+# Copyright 2026 Enrico Minack <github@enrico.minack.dev>                      #
+# Copyright 2026 Sebastien NICOT <sebastien.nicot@enterprisedb.com>            #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -46,17 +48,23 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any, Literal, overload
 
 import github.Branch
-import github.Commit
 import github.GithubObject
 import github.NamedUser
 import github.Tag
 import github.WorkflowRun
-from github.GithubObject import Attribute, CompletableGithubObject, NotSet, Opt
+from github.GithubObject import Attribute, CompletableGithubObject, NotSet, Opt, ignore_return_type
 from github.PaginatedList import PaginatedList
+
+if TYPE_CHECKING:
+    from github.Branch import Branch
+    from github.NamedUser import NamedUser
+    from github.Tag import Tag
+    from github.WorkflowRun import WorkflowRun
 
 
 class Workflow(CompletableGithubObject):
@@ -143,53 +151,92 @@ class Workflow(CompletableGithubObject):
         self._completeIfNotSet(self._url)
         return self._url.value
 
-    # v3: default throw to True
+    @overload
     def create_dispatch(
         self,
-        ref: github.Branch.Branch | github.Tag.Tag | github.Commit.Commit | str,
+        ref: Branch | Tag | str,
         inputs: Opt[dict] = NotSet,
         throw: bool = False,
-    ) -> bool:
+        return_run_details: Literal[False] = ...,
+    ) -> bool: ...
+
+    @overload
+    def create_dispatch(
+        self,
+        ref: Branch | Tag | str,
+        inputs: Opt[dict] = NotSet,
+        throw: bool = False,
+        return_run_details: Literal[True] = ...,
+    ) -> WorkflowRun: ...
+
+    # v3: default throw to True
+    @ignore_return_type(ignore_type="WorkflowRun")
+    def create_dispatch(
+        self,
+        ref: Branch | Tag | str,
+        inputs: Opt[dict] = NotSet,
+        throw: bool = False,
+        return_run_details: bool = False,
+    ) -> bool | WorkflowRun:
         """
         :calls: `POST /repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches <https://docs.github.com/en/rest/reference/actions#create-a-workflow-dispatch-event>`_
+        :param ref: :class:`github.Branch.Branch` or :class:`github.Tag.Tag` or string (branch or tag name)
         Note: raises or return False without details on error, depending on the ``throw`` parameter.
         """
-        assert (
-            isinstance(ref, github.Branch.Branch)
-            or isinstance(ref, github.Tag.Tag)
-            or isinstance(ref, github.Commit.Commit)
-            or isinstance(ref, str)
-        ), ref
+        assert isinstance(ref, (github.Branch.Branch, github.Tag.Tag, str)), ref
         assert inputs is NotSet or isinstance(inputs, dict), inputs
         if isinstance(ref, github.Branch.Branch):
             ref = ref.name
-        elif isinstance(ref, github.Commit.Commit):
-            ref = ref.sha
         elif isinstance(ref, github.Tag.Tag):
             ref = ref.name
         if inputs is NotSet:
             inputs = {}
         url = f"{self.url}/dispatches"
-        input = {"ref": ref, "inputs": inputs}
+        input: dict[str, str | bool | dict] = NotSet.remove_unset_items({"ref": ref, "inputs": inputs})
+
+        # Add return_run_details to the request body if requested
+        if return_run_details:
+            input["return_run_details"] = True
 
         if throw:
-            self._requester.requestJsonAndCheck("POST", url, input=input)
+            _, data = self._requester.requestJsonAndCheck("POST", url, input=input)
+            if return_run_details and data:
+                # Map API response to WorkflowRun attributes
+                workflow_run_data = {
+                    "id": data["workflow_run_id"],
+                    "url": data["run_url"],
+                    "html_url": data["html_url"],
+                }
+                return github.WorkflowRun.WorkflowRun(
+                    self._requester, headers={}, attributes=workflow_run_data, completed=False
+                )
             return True
         else:
-            status, _, _ = self._requester.requestJson("POST", url, input=input)
-            return status == 204
+            status, _, data = self._requester.requestJson("POST", url, input=input)
+            if return_run_details and status == 200 and data:
+                # Parse JSON and map API response to WorkflowRun attributes
+                run_data = json.loads(data)
+                workflow_run_data = {
+                    "id": run_data["workflow_run_id"],
+                    "url": run_data["run_url"],
+                    "html_url": run_data["html_url"],
+                }
+                return github.WorkflowRun.WorkflowRun(
+                    self._requester, headers={}, attributes=workflow_run_data, completed=False
+                )
+            return status in (200, 204)
 
     def get_runs(
         self,
-        actor: Opt[github.NamedUser.NamedUser | str] = NotSet,
-        branch: Opt[github.Branch.Branch | str] = NotSet,
+        actor: Opt[NamedUser | str] = NotSet,
+        branch: Opt[Branch | str] = NotSet,
         event: Opt[str] = NotSet,
         status: Opt[str] = NotSet,
         created: Opt[str] = NotSet,
         exclude_pull_requests: Opt[bool] = NotSet,
         check_suite_id: Opt[int] = NotSet,
         head_sha: Opt[str] = NotSet,
-    ) -> PaginatedList[github.WorkflowRun.WorkflowRun]:
+    ) -> PaginatedList[WorkflowRun]:
         """
         :calls: `GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}/runs <https://docs.github.com/en/rest/actions/workflow-runs?apiVersion=2022-11-28#list-workflow-runs-for-a-workflow>`_
         """

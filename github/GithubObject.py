@@ -31,6 +31,7 @@
 # Copyright 2024 Min RK <benjaminrk@gmail.com>                                 #
 # Copyright 2025 Enrico Minack <github@enrico.minack.dev>                      #
 # Copyright 2026 Enrico Minack <github@enrico.minack.dev>                      #
+# Copyright 2026 Hugo van Kemenade <1324225+hugovk@users.noreply.github.com>   #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -56,17 +57,20 @@ import email.utils
 import re
 import typing
 from abc import ABC
+from collections.abc import Callable
 from datetime import datetime, timezone
 from decimal import Decimal
 from operator import itemgetter
-from typing import TYPE_CHECKING, Any, Callable, Union, overload
+from typing import TYPE_CHECKING, Any, ParamSpec, Protocol, TypeAlias, TypeGuard, TypeVar, overload
 
-from typing_extensions import ParamSpec, Protocol, Self, TypeGuard, TypeVar
+from github.compat import Self
 
 from . import Consts
 from .GithubException import BadAttributeException, IncompletableObject
 
 if TYPE_CHECKING:
+    from .Rate import Rate
+    from .RateLimitOverview import RateLimitOverview
     from .Requester import Requester
 
 T = typing.TypeVar("T")
@@ -88,7 +92,6 @@ def _datetime_from_http_date(value: str) -> datetime:
     Raises ValueError for invalid dates.
 
     """
-
     dt = email.utils.parsedate_to_datetime(value)
     if dt.tzinfo is None:
         # RFC7231 states that UTC is assumed if no timezone info is present
@@ -103,7 +106,6 @@ def _datetime_from_github_isoformat(value: str) -> datetime:
     Raises ValueError for invalid timestamps.
 
     """
-
     # Github always returns YYYY-MM-DDTHH:MM:SSZ, so we can use the stdlib parser
     # with some minor adjustments for Python < 3.11 which doesn't support "Z"
     # https://docs.github.com/en/rest/overview/resources-in-the-rest-api#schema
@@ -127,7 +129,7 @@ class _NotSetType(Attribute[Any]):
 
 NotSet = _NotSetType()
 
-Opt = Union[T, _NotSetType]
+Opt: TypeAlias = T | _NotSetType
 
 
 def is_defined(v: T | _NotSetType) -> TypeGuard[T]:
@@ -142,21 +144,23 @@ def is_optional(v: Any, type: type | tuple[type, ...]) -> bool:
     return isinstance(v, _NotSetType) or isinstance(v, type)
 
 
+def is_list(v: Any, type: type | tuple[type, ...]) -> bool:
+    return isinstance(v, list) and all(isinstance(element, type) for element in v)
+
+
 def is_optional_list(v: Any, type: type | tuple[type, ...]) -> bool:
-    return isinstance(v, _NotSetType) or isinstance(v, list) and all(isinstance(element, type) for element in v)
+    return is_undefined(v) or is_list(v, type)
 
 
 camel_to_snake_case_regexp = re.compile(r"(?<!^)(?=[A-Z])")
 
 
 @overload
-def as_rest_api_attributes(graphql_attributes: dict[str, Any]) -> dict[str, Any]:
-    ...
+def as_rest_api_attributes(graphql_attributes: dict[str, Any]) -> dict[str, Any]: ...
 
 
 @overload
-def as_rest_api_attributes(graphql_attributes: None) -> None:
-    ...
+def as_rest_api_attributes(graphql_attributes: None) -> None: ...
 
 
 def as_rest_api_attributes(graphql_attributes: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -222,6 +226,29 @@ class _BadAttribute(Attribute[T]):
         raise BadAttributeException(self.__value, self.__expectedType, self.__exception)
 
 
+def rate_limit_from_headers(headers: dict[str, Any]) -> dict[str, Any]:
+    """
+    Extract the rate limit from response headers, as attributes of :class:`github.Rate.Rate`.
+
+    :return: attributes, empty if the headers do not provide any rate limit values
+
+    """
+    attributes: dict[str, Any] = {
+        # ints expected but sometimes floats returned: https://github.com/PyGithub/PyGithub/pull/2697
+        attribute: int(float(headers[header]))
+        for attribute, header in (
+            ("limit", Consts.headerRateLimit),
+            ("remaining", Consts.headerRateRemaining),
+            ("reset", Consts.headerRateReset),
+            ("used", Consts.headerRateUsed),
+        )
+        if header in headers
+    }
+    if attributes and Consts.headerRateResource in headers:
+        attributes["resource"] = headers[Consts.headerRateResource]
+    return attributes
+
+
 # v3: add * to edit function of all GithubObject implementations,
 #     this allows to rename attributes and maintain the order of attributes
 class GithubObject(ABC):
@@ -265,6 +292,7 @@ class GithubObject(ABC):
     def _storeAndUseAttributes(self, headers: dict[str, str | int], attributes: Any) -> None:
         # Make sure headers are assigned before calling _useAttributes
         # (Some derived classes will use headers in _useAttributes)
+        self._api_version = headers.get(Consts.headerApiVersionSelected)
         self._headers = headers
         self._rawData = attributes
         self._useAttributes(attributes)
@@ -280,6 +308,35 @@ class GithubObject(ABC):
         return self._requester
 
     @property
+    def current_rate_limits(self) -> RateLimitOverview:
+        """
+        Latest rate limits known to the requester of this instance, per resource. This does not send any request.
+
+        Values come from the response headers of requests made through the requester of this instance.
+        Attributes of ``resources`` are ``None`` until values for that resource are known or if the resource is unknown
+        to :class:`github.RateLimit.RateLimit`. Use :meth:`github.RateLimitOverview.RateLimitOverview.update` to fetch latest values.
+
+        """
+        return self._requester.current_rate_limits
+
+    @property
+    def rate_limit(self) -> Rate | None:
+        """
+        Rate limit reported by the response that provided this object, ``None`` if that response did not report any.
+
+        This does not send any request, so it is also ``None`` for a lazy object that has not been completed yet.
+        It does not get updated by later requests, see :attr:`current_rate_limits` for the latest rate limits.
+
+        """
+        # imported here as github.Rate depends on this module
+        import github.Rate
+
+        attributes = rate_limit_from_headers(self._headers)
+        if not attributes:
+            return None
+        return github.Rate.Rate(self._requester, self._headers, attributes)
+
+    @property
     def raw_data(self) -> dict[str, Any]:
         """
         :type: dict
@@ -292,6 +349,18 @@ class GithubObject(ABC):
         :type: dict
         """
         return self._headers
+
+    @property
+    def api_version(self) -> str | None:
+        """
+        The Github API version of this PyGithub object as returned by the Github API.
+
+        This does not reflect the API version configured via Github(api_version=…) or GithubIntegration(api_version=…).
+
+        :type: str
+
+        """
+        return self._api_version  # type: ignore
 
     @staticmethod
     def _parentUrl(url: str) -> str:
@@ -373,48 +442,63 @@ class GithubObject(ABC):
     def _makeUnionClassAttributeFromTypeName(
         self, type_name: str | None, fallback_type: str | None, value: Any, *class_and_names: tuple[type[T_gh], str]
     ) -> Attribute[T_gh]:
+        class_and_name_index = {name: clazz for clazz, name in class_and_names}
+        if fallback_type is not None:
+            assert fallback_type in class_and_name_index
+
         if value is None or type_name is None:
             return _ValuedAttribute(None)  # type: ignore
-        fallback_class = None
-        for klass, name in class_and_names:
-            if type_name == name:
-                return self._makeClassAttribute(klass, value)
-            if fallback_type == name:
-                fallback_class = klass
+
+        klass = class_and_name_index.get(type_name)
+        if klass is not None:
+            return self._makeClassAttribute(klass, value)
+
         if fallback_type is not None:
-            if fallback_class is None:
-                # this is misconfiguration in PyGithub code, not a user's fault
-                raise ValueError(
-                    f"Fallback type {fallback_type} is not among classes and names: {[name for klass, name in class_and_names]}"
-                )
+            fallback_class = class_and_name_index.get(fallback_type)
+            assert fallback_class is not None
             return self._makeClassAttribute(fallback_class, value)
+
         return _BadAttribute(value, type)  # type: ignore
 
     def _makeUnionClassAttributeFromTypeKey(
         self,
         type_key: str,
-        default_type: str | None,
+        default_and_fallback_type: str | tuple[str, str] | None,
         value: Any,
         *class_and_names: tuple[type[T_gh], str],
     ) -> Attribute[T_gh]:
         if value is None or not isinstance(value, dict):
             return _ValuedAttribute(None)  # type: ignore
+        default_type: str | None
+        fallback_type: str | None
+        if isinstance(default_and_fallback_type, tuple):
+            default_type, fallback_type = default_and_fallback_type
+        else:
+            default_type = default_and_fallback_type
+            fallback_type = default_and_fallback_type
         return self._makeUnionClassAttributeFromTypeName(
-            value.get(type_key, default_type), default_type, value, *class_and_names
+            value.get(type_key, default_type), fallback_type, value, *class_and_names
         )
 
     def _makeUnionClassAttributeFromTypeKeyAndValueKey(
         self,
         type_key: str,
         value_key: str,
-        default_type: str | None,
+        default_and_fallback_type: str | tuple[str, str] | None,
         value: Any,
         *class_and_names: tuple[type[T_gh], str],
     ) -> Attribute[T_gh]:
         if value is None or not isinstance(value, dict):
             return _ValuedAttribute(None)  # type: ignore
+        default_type: str | None
+        fallback_type: str | None
+        if isinstance(default_and_fallback_type, tuple):
+            default_type, fallback_type = default_and_fallback_type
+        else:
+            default_type = default_and_fallback_type
+            fallback_type = default_and_fallback_type
         return self._makeUnionClassAttributeFromTypeName(
-            value.get(type_key, default_type), default_type, value.get(value_key), *class_and_names
+            value.get(type_key, default_type), fallback_type, value.get(value_key), *class_and_names
         )
 
     @staticmethod
@@ -438,6 +522,35 @@ class GithubObject(ABC):
     def _makeListOfClassesAttribute(self, klass: type[T_gh], value: Any) -> Attribute[list[T_gh]]:
         if isinstance(value, list) and all(isinstance(element, dict) for element in value):
             return _ValuedAttribute([klass(self._requester, self._headers, element) for element in value])
+        else:
+            return _BadAttribute(value, [dict])
+
+    def _makeListOfUnionClassesAttributeFromTypeKey(
+        self,
+        type_key: str,
+        default_and_fallback_type: str | tuple[str, str],
+        value: Any,
+        *class_and_names: tuple[type[T_gh], str],
+    ) -> Attribute[list[T_gh]]:
+        class_and_name_index = {name: clazz for clazz, name in class_and_names}
+        if isinstance(default_and_fallback_type, str):
+            default_type = default_and_fallback_type
+            fallback_type = default_and_fallback_type
+        else:
+            default_type, fallback_type = default_and_fallback_type
+        assert default_type in class_and_name_index
+        assert fallback_type in class_and_name_index
+        fallback_class = class_and_name_index.get(fallback_type)
+        assert fallback_class is not None
+        if isinstance(value, list) and all(isinstance(element, dict) for element in value):
+            return _ValuedAttribute(
+                [
+                    klass(self._requester, self._headers, element)
+                    for element in value
+                    for type_name in [element.get(type_key, default_type)]
+                    for klass in [class_and_name_index.get(type_name, fallback_class)]
+                ]
+            )
         else:
             return _BadAttribute(value, [dict])
 
@@ -639,8 +752,15 @@ class CompletableGithubObject(GithubObject, ABC):
         self, additional_headers: dict[str, Any] | None = None, parameters: dict[str, Any] | None = None
     ) -> bool:
         """
-        Check and update the object with conditional request :rtype: Boolean value indicating whether the object is
-        changed.
+        Refresh this object in place with a conditional GET request.
+
+        The request uses the object's ETag and Last-Modified headers, when available.
+        A ``304 Not Modified`` response leaves the cached attributes unchanged.
+
+        :param additional_headers: Extra request headers, overriding the conditional headers if supplied.
+        :param parameters: Query parameters for the request.
+        :return: ``True`` if the response refreshed the object, or ``False`` for a ``304 Not Modified`` response.
+        :rtype: bool
         """
         conditionalRequestHeader = dict()
         if self.etag is not None:
@@ -662,6 +782,16 @@ class CompletableGithubObject(GithubObject, ABC):
             return True
 
     def _useAttributes(self, attributes: dict[str, Any]) -> None:
+        # populate url attribute with self-link
+        if "url" not in attributes:
+            self_link = attributes.get("_links", {}).get("self", {})
+            if self_link:
+                if isinstance(self_link, str):
+                    attributes["url"] = self_link
+                elif isinstance(self_link, dict):
+                    href = self_link.get("href")
+                    if href:
+                        attributes["url"] = href
         if "url" in attributes:  # pragma no branch
             self._url = self._makeStringAttribute(attributes["url"])
 
@@ -735,11 +865,44 @@ Param = ParamSpec("Param")
 RetType = TypeVar("RetType")
 
 
-# decorator to annotate methods with OpenAPI metadata
+# decorator to annotate methods with OpenAPI mapping information
+def method_parameter(
+    *, name: str, required: bool = False, merge: list[str] | None = None, docstring_prepend: str | None = None
+) -> Callable[[Callable[Param, RetType]], Callable[Param, RetType]]:
+    def method_parameter_decorator(fn: Callable[Param, RetType]) -> Callable[Param, RetType]:
+        return fn
+
+    return method_parameter_decorator
+
+
+# decorator to annotate methods with OpenAPI mapping information
 def method_returns(
     *, schema_property: str | None = None
 ) -> Callable[[Callable[Param, RetType]], Callable[Param, RetType]]:
-    def openapi_method_decorator(fn: Callable[Param, RetType]) -> Callable[Param, RetType]:
+    def method_returns_decorator(fn: Callable[Param, RetType]) -> Callable[Param, RetType]:
         return fn
 
-    return openapi_method_decorator
+    return method_returns_decorator
+
+
+# decorator to annotate methods with OpenAPI mapping information
+def openapi_parameter(
+    *,
+    name: str,
+    matches: str | None = None,
+    type: str | None = None,
+    input: bool | None = None,
+    docstring_prepend: str | None = None,
+) -> Callable[[Callable[Param, RetType]], Callable[Param, RetType]]:
+    def openapi_parameter_decorator(fn: Callable[Param, RetType]) -> Callable[Param, RetType]:
+        return fn
+
+    return openapi_parameter_decorator
+
+
+# decorator to annotate methods with OpenAPI mapping information
+def ignore_return_type(*, ignore_type: str) -> Callable[[Callable[Param, RetType]], Callable[Param, RetType]]:
+    def ignore_return_types_decorator(fn: Callable[Param, RetType]) -> Callable[Param, RetType]:
+        return fn
+
+    return ignore_return_types_decorator

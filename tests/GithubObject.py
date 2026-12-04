@@ -7,6 +7,7 @@
 # Copyright 2024 Enrico Minack <github@enrico.minack.dev>                      #
 # Copyright 2025 Enrico Minack <github@enrico.minack.dev>                      #
 # Copyright 2026 Enrico Minack <github@enrico.minack.dev>                      #
+# Copyright 2026 Nayak <omk.nyk2729@gmail.com>                                 #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -33,6 +34,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from unittest import mock
 
+import github.NamedUser
+import github.Rate
 import github.Repository
 import github.RepositoryDiscussion
 
@@ -44,6 +47,92 @@ ghorg = Framework.github.Organization
 
 
 class GithubObject(unittest.TestCase):
+    def testCurrentRateLimits(self):
+        requester = mock.Mock(is_lazy=True, is_not_lazy=False)
+        for obj in [
+            # non-completable object
+            github.Rate.Rate(requester, {}, {}),
+            # completable objects must not be completed
+            github.NamedUser.NamedUser(requester, url="/users/login"),
+        ]:
+            with self.subTest(type=type(obj).__name__):
+                self.assertIs(obj.current_rate_limits, requester.current_rate_limits)
+        requester.requestJsonAndCheck.assert_not_called()
+
+    RATE_LIMIT_HEADERS = {
+        "x-ratelimit-limit": "5000",
+        "x-ratelimit-remaining": "4999",
+        "x-ratelimit-used": "1",
+        "x-ratelimit-reset": "1700000000",
+        "x-ratelimit-resource": "core",
+    }
+
+    def assertRateLimit(self, rate):
+        self.assertIsInstance(rate, github.Rate.Rate)
+        self.assertEqual(rate.resource, "core")
+        self.assertEqual(rate.limit, 5000)
+        self.assertEqual(rate.remaining, 4999)
+        self.assertEqual(rate.used, 1)
+        self.assertEqual(rate.reset, datetime(2023, 11, 14, 22, 13, 20, tzinfo=timezone.utc))
+
+    def testRateLimit(self):
+        self.assertRateLimit(github.Rate.Rate(mock.Mock(), self.RATE_LIMIT_HEADERS, {}).rate_limit)
+
+    def testRateLimitWithFloatHeaderValues(self):
+        headers = {**self.RATE_LIMIT_HEADERS, "x-ratelimit-limit": "5000.0", "x-ratelimit-reset": "1700000000.0"}
+        self.assertRateLimit(github.Rate.Rate(mock.Mock(), headers, {}).rate_limit)
+
+    def testRateLimitWithPartialHeaders(self):
+        rate = github.Rate.Rate(mock.Mock(), {"x-ratelimit-remaining": "4999"}, {}).rate_limit
+        self.assertEqual(rate.remaining, 4999)
+        self.assertIsNone(rate.limit)
+        self.assertIsNone(rate.resource)
+
+    def testRateLimitWithoutHeaders(self):
+        self.assertIsNone(github.Rate.Rate(mock.Mock(), {}, {}).rate_limit)
+        self.assertIsNone(github.Rate.Rate(mock.Mock(), {"x-ratelimit-resource": "core"}, {}).rate_limit)
+
+    def testRateLimitOfIncompleteObjectWithResponse(self):
+        # incomplete object that came with a response must not send a request
+        requester = mock.Mock(is_not_lazy=False)
+        user = github.NamedUser.NamedUser(requester, self.RATE_LIMIT_HEADERS, {"url": "/users/login"}, completed=False)
+        self.assertRateLimit(user.rate_limit)
+        self.assertFalse(user.completed)
+        requester.requestJsonAndCheck.assert_not_called()
+
+    def testRateLimitOfIncompleteObjectWithoutResponse(self):
+        # a lazy object has no response yet, it must not be completed
+        requester = mock.Mock(is_not_lazy=False)
+        requester.requestJsonAndCheck.return_value = (self.RATE_LIMIT_HEADERS, {"login": "login"})
+        user = github.NamedUser.NamedUser(requester, url="/users/login")
+
+        self.assertIsNone(user.rate_limit)
+        self.assertFalse(user.completed)
+        requester.requestJsonAndCheck.assert_not_called()
+
+        # once completed, the object reports the rate limit of the response that completed it
+        user.complete()
+        self.assertRateLimit(user.rate_limit)
+        requester.requestJsonAndCheck.assert_called_once()
+
+    def testRateLimitOfCompleteObjectWithoutRateLimitDoesNotSendRequest(self):
+        requester = mock.Mock(is_not_lazy=False)
+        user = github.NamedUser.NamedUser(requester, {}, {"url": "/users/login"}, completed=True)
+        self.assertIsNone(user.rate_limit)
+        requester.requestJsonAndCheck.assert_not_called()
+
+    def testRateLimitAfterCompletion(self):
+        # once completed, the object reports the rate limit of the response that completed it
+        requester = mock.Mock(is_not_lazy=False)
+        requester.requestJsonAndCheck.return_value = (
+            {**self.RATE_LIMIT_HEADERS, "x-ratelimit-remaining": "4998"},
+            {"login": "login"},
+        )
+        user = github.NamedUser.NamedUser(requester, self.RATE_LIMIT_HEADERS, {"url": "/users/login"}, completed=False)
+        self.assertEqual(user.rate_limit.remaining, 4999)
+        user.complete()
+        self.assertEqual(user.rate_limit.remaining, 4998)
+
     def testAttributesAsRest(self):
         _ = gho.as_rest_api_attributes
         self.assertIsNone(_(None))
@@ -249,7 +338,7 @@ class CompletableGithubObjectWithPaginatedProperty(Framework.TestCase):
         for lazy in [True, False]:
             with self.subTest(lazy=lazy):
                 with self.captureRequests() as requests:
-                    repo = self.g.get_repo("PyGithub/PyGithub", lazy=lazy)
+                    repo = self.g.withLazy(lazy).get_repo("PyGithub/PyGithub")
                     commit = repo.get_commit("3253acaabd86de12b73d0a24c98eb9c13d1987b5")
                     files = list(commit.files)
 
@@ -276,7 +365,7 @@ class CompletableGithubObjectWithPaginatedProperty(Framework.TestCase):
             with self.subTest(lazy=lazy):
                 with self.captureRequests() as requests:
                     self.g.per_page = 2
-                    repo = self.g.get_repo("PyGithub/PyGithub", lazy=lazy)
+                    repo = self.g.withLazy(lazy).get_repo("PyGithub/PyGithub")
                     commit = repo.get_commit("3253acaabd86de12b73d0a24c98eb9c13d1987b5")
                     files = list(commit.files)
 
@@ -306,7 +395,7 @@ class CompletableGithubObjectWithPaginatedProperty(Framework.TestCase):
             with self.subTest(lazy=lazy):
                 with self.captureRequests() as requests:
                     self.g.per_page = 2
-                    repo = self.g.get_repo("PyGithub/PyGithub", lazy=lazy)
+                    repo = self.g.withLazy(lazy).get_repo("PyGithub/PyGithub")
                     commit = repo.get_commit("3253acaabd86de12b73d0a24c98eb9c13d1987b5", commit_files_per_page=3)
                     files = list(commit.files)
 
@@ -335,7 +424,7 @@ class CompletableGithubObjectWithPaginatedProperty(Framework.TestCase):
         for lazy in [True, False]:
             with self.subTest(lazy=lazy):
                 with self.captureRequests() as requests:
-                    repo = self.g.get_repo("PyGithub/PyGithub", lazy=lazy)
+                    repo = self.g.withLazy(lazy).get_repo("PyGithub/PyGithub")
                     commit = repo.get_commit("3253acaabd86de12b73d0a24c98eb9c13d1987b5")
                     files = list(commit.get_files())
 
@@ -371,7 +460,7 @@ class CompletableGithubObjectWithPaginatedProperty(Framework.TestCase):
             with self.subTest(lazy=lazy):
                 with self.captureRequests() as requests:
                     self.g.per_page = 2
-                    repo = self.g.get_repo("PyGithub/PyGithub", lazy=lazy)
+                    repo = self.g.withLazy(lazy).get_repo("PyGithub/PyGithub")
                     commit = repo.get_commit("3253acaabd86de12b73d0a24c98eb9c13d1987b5")
                     files = list(commit.get_files())
 
@@ -408,7 +497,7 @@ class CompletableGithubObjectWithPaginatedProperty(Framework.TestCase):
             with self.subTest(lazy=lazy):
                 with self.captureRequests() as requests:
                     self.g.per_page = 2
-                    repo = self.g.get_repo("PyGithub/PyGithub", lazy=lazy)
+                    repo = self.g.withLazy(lazy).get_repo("PyGithub/PyGithub")
                     commit = repo.get_commit("3253acaabd86de12b73d0a24c98eb9c13d1987b5", commit_files_per_page=1)
                     files = list(commit.get_files(commit_files_per_page=3))
 
@@ -445,7 +534,7 @@ class CompletableGithubObjectWithPaginatedProperty(Framework.TestCase):
             with self.subTest(lazy=lazy):
                 with self.captureRequests() as requests:
                     self.g.per_page = 2
-                    repo = self.g.get_repo("PyGithub/PyGithub", lazy=lazy)
+                    repo = self.g.withLazy(lazy).get_repo("PyGithub/PyGithub")
                     commits = repo.get_commits(sha="release-v2-0")
                     commit = commits[0]
                     files = list(commit.files)
@@ -476,7 +565,7 @@ class CompletableGithubObjectWithPaginatedProperty(Framework.TestCase):
             with self.subTest(lazy=lazy):
                 with self.captureRequests() as requests:
                     # tests paginated property of Comparison.commits and Commit.files
-                    repo = self.g.get_repo("PyGithub/PyGithub", lazy=lazy)
+                    repo = self.g.withLazy(lazy).get_repo("PyGithub/PyGithub")
                     comparison = repo.compare(
                         "6cfe46b712e2bf65560bd8189c4654cd6c56eeca", "cef98416f45a9cdaf84d7f53cea13ac074a2c05d"
                     )
@@ -509,7 +598,7 @@ class CompletableGithubObjectWithPaginatedProperty(Framework.TestCase):
                 with self.captureRequests() as requests:
                     # tests paginated property of Comparison.commits and Commit.files
                     self.g.per_page = 2
-                    repo = self.g.get_repo("PyGithub/PyGithub", lazy=lazy)
+                    repo = self.g.withLazy(lazy).get_repo("PyGithub/PyGithub")
                     comparison = repo.compare(
                         "19e1c5032397a95c58fe25760723ffc24cbe0ec8",
                         "4bf07a2f5123f78fc6759bc2ade0c74154c1ba86",
@@ -545,7 +634,7 @@ class CompletableGithubObjectWithPaginatedProperty(Framework.TestCase):
                 with self.captureRequests() as requests:
                     # tests paginated property of Comparison.commits and Commit.files
                     self.g.per_page = 2
-                    repo = self.g.get_repo("PyGithub/PyGithub", lazy=lazy)
+                    repo = self.g.withLazy(lazy).get_repo("PyGithub/PyGithub")
                     comparison = repo.compare(
                         "19e1c5032397a95c58fe25760723ffc24cbe0ec8",
                         "4bf07a2f5123f78fc6759bc2ade0c74154c1ba86",
@@ -582,7 +671,7 @@ class CompletableGithubObjectWithPaginatedProperty(Framework.TestCase):
                 with self.captureRequests() as requests:
                     # tests paginated property of Comparison.commits and Commit.files
                     self.g.per_page = 2
-                    repo = self.g.get_repo("PyGithub/PyGithub", lazy=lazy)
+                    repo = self.g.withLazy(lazy).get_repo("PyGithub/PyGithub")
                     comparison = repo.compare(
                         "19e1c5032397a95c58fe25760723ffc24cbe0ec8",
                         "4bf07a2f5123f78fc6759bc2ade0c74154c1ba86",
@@ -620,7 +709,7 @@ class CompletableGithubObjectWithPaginatedProperty(Framework.TestCase):
                 with self.captureRequests() as requests:
                     # tests paginated property of Comparison.commits and Commit.files
                     self.g.per_page = 2
-                    repo = self.g.get_repo("PyGithub/PyGithub", lazy=lazy)
+                    repo = self.g.withLazy(lazy).get_repo("PyGithub/PyGithub")
                     comparison = repo.compare(
                         "19e1c5032397a95c58fe25760723ffc24cbe0ec8",
                         "4bf07a2f5123f78fc6759bc2ade0c74154c1ba86",
@@ -654,7 +743,7 @@ class CompletableGithubObjectWithPaginatedProperty(Framework.TestCase):
         for lazy in [True, False]:
             with self.subTest(lazy=lazy):
                 with self.captureRequests() as requests:
-                    repo = self.g.get_repo("PyGithub/PyGithub", lazy=lazy)
+                    repo = self.g.withLazy(lazy).get_repo("PyGithub/PyGithub")
                     pull = repo.get_pull(3370)
                     # PaginatedList commits should use default per_page
                     commits = list(pull.get_commits())
@@ -690,7 +779,7 @@ class CompletableGithubObjectWithPaginatedProperty(Framework.TestCase):
             with self.subTest(lazy=lazy):
                 with self.captureRequests() as requests:
                     self.g.per_page = 2
-                    repo = self.g.get_repo("PyGithub/PyGithub", lazy=lazy)
+                    repo = self.g.withLazy(lazy).get_repo("PyGithub/PyGithub")
                     pull = repo.get_pull(3370)
                     # PaginatedList commits should respect configured per_page
                     commits = list(pull.get_commits())
@@ -726,7 +815,7 @@ class CompletableGithubObjectWithPaginatedProperty(Framework.TestCase):
         for lazy in [True, False]:
             with self.subTest(lazy=lazy):
                 with self.captureRequests() as requests:
-                    repo = self.g.get_repo("PyGithub/PyGithub", lazy=lazy)
+                    repo = self.g.withLazy(lazy).get_repo("PyGithub/PyGithub")
                     pull = repo.get_pull(3370)
                     # PaginatedList commits should respect configured per_page
                     commits = list(pull.get_commits())
@@ -762,7 +851,7 @@ class CompletableGithubObjectWithPaginatedProperty(Framework.TestCase):
             with self.subTest(lazy=lazy):
                 with self.captureRequests() as requests:
                     self.g.per_page = 2
-                    repo = self.g.get_repo("PyGithub/PyGithub", lazy=lazy)
+                    repo = self.g.withLazy(lazy).get_repo("PyGithub/PyGithub")
                     pull = repo.get_pull(3370)
                     # PaginatedList commits should respect configured per_page
                     commits = list(pull.get_commits())
@@ -799,7 +888,7 @@ class CompletableGithubObjectWithPaginatedProperty(Framework.TestCase):
             with self.subTest(lazy=lazy):
                 with self.captureRequests() as requests:
                     self.g.per_page = 2
-                    repo = self.g.get_repo("PyGithub/PyGithub", lazy=lazy)
+                    repo = self.g.withLazy(lazy).get_repo("PyGithub/PyGithub")
                     pull = repo.get_pull(3370)
                     # PaginatedList commits should respect configured per_page
                     commits = list(pull.get_commits())

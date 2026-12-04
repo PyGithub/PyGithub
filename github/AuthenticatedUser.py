@@ -52,6 +52,7 @@
 # Copyright 2024 Enrico Minack <github@enrico.minack.dev>                      #
 # Copyright 2024 Oskar Jansson <56458534+janssonoskar@users.noreply.github.com>#
 # Copyright 2025 Enrico Minack <github@enrico.minack.dev>                      #
+# Copyright 2026 Enrico Minack <github@enrico.minack.dev>                      #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -83,6 +84,7 @@ import github.Gist
 import github.GithubObject
 import github.Invitation
 import github.Issue
+import github.Label
 import github.Membership
 import github.Migration
 import github.NamedUser
@@ -185,7 +187,7 @@ class AuthenticatedUser(CompletableGithubObject):
         self._notification_email: Attribute[str] = NotSet
         self._organizations_url: Attribute[str] = NotSet
         self._owned_private_repos: Attribute[int] = NotSet
-        self._plan: Attribute[github.Plan.Plan] = NotSet
+        self._plan: Attribute[Plan] = NotSet
         self._private_gists: Attribute[int] = NotSet
         self._public_gists: Attribute[int] = NotSet
         self._public_repos: Attribute[int] = NotSet
@@ -841,7 +843,6 @@ class AuthenticatedUser(CompletableGithubObject):
         """
         :calls: `GET /notifications/threads/{thread_id} <http://docs.github.com/en/rest/reference/activity#notifications>`_
         """
-
         assert isinstance(id, str), id
         headers, data = self._requester.requestJsonAndCheck("GET", f"/notifications/threads/{id}")
         return github.Notification.Notification(self._requester, headers, data, completed=True)
@@ -856,7 +857,6 @@ class AuthenticatedUser(CompletableGithubObject):
         """
         :calls: `GET /notifications <http://docs.github.com/en/rest/reference/activity#notifications>`_
         """
-
         assert is_optional(all, bool), all
         assert is_optional(participating, bool), participating
         assert is_optional(since, datetime), since

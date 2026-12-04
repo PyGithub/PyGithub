@@ -27,6 +27,7 @@
 # Copyright 2024 Enrico Minack <github@enrico.minack.dev>                      #
 # Copyright 2024 Jirka Borovec <6035284+Borda@users.noreply.github.com>        #
 # Copyright 2025 Enrico Minack <github@enrico.minack.dev>                      #
+# Copyright 2026 Enrico Minack <github@enrico.minack.dev>                      #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -49,7 +50,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import github.GithubObject
 import github.NamedUser
@@ -58,6 +59,10 @@ import github.Reaction
 from github import Consts
 from github.GithubObject import Attribute, CompletableGithubObject, NotSet
 from github.PaginatedList import PaginatedList
+
+if TYPE_CHECKING:
+    from github.NamedUser import NamedUser
+    from github.Reaction import Reaction
 
 
 class PullRequestComment(CompletableGithubObject):
@@ -86,6 +91,7 @@ class PullRequestComment(CompletableGithubObject):
         self._html_url: Attribute[str] = NotSet
         self._id: Attribute[int] = NotSet
         self._in_reply_to_id: Attribute[int] = NotSet
+        self._is_copilot_code_review: Attribute[bool] = NotSet
         self._line: Attribute[int] = NotSet
         self._node_id: Attribute[str] = NotSet
         self._original_commit_id: Attribute[str] = NotSet
@@ -103,7 +109,7 @@ class PullRequestComment(CompletableGithubObject):
         self._subject_type: Attribute[str] = NotSet
         self._updated_at: Attribute[datetime] = NotSet
         self._url: Attribute[str] = NotSet
-        self._user: Attribute[github.NamedUser.NamedUser] = NotSet
+        self._user: Attribute[NamedUser] = NotSet
 
     def __repr__(self) -> str:
         return self.get__repr__({"id": self._id.value, "user": self._user.value})
@@ -162,6 +168,11 @@ class PullRequestComment(CompletableGithubObject):
     def in_reply_to_id(self) -> int:
         self._completeIfNotSet(self._in_reply_to_id)
         return self._in_reply_to_id.value
+
+    @property
+    def is_copilot_code_review(self) -> bool:
+        self._completeIfNotSet(self._is_copilot_code_review)
+        return self._is_copilot_code_review.value
 
     @property
     def line(self) -> int:
@@ -249,7 +260,7 @@ class PullRequestComment(CompletableGithubObject):
         return self._url.value
 
     @property
-    def user(self) -> github.NamedUser.NamedUser:
+    def user(self) -> NamedUser:
         self._completeIfNotSet(self._user)
         return self._user.value
 
@@ -274,7 +285,7 @@ class PullRequestComment(CompletableGithubObject):
         self._useAttributes(data)
         self._set_complete()
 
-    def get_reactions(self) -> PaginatedList[github.Reaction.Reaction]:
+    def get_reactions(self) -> PaginatedList[Reaction]:
         """
         :calls: `GET /repos/{owner}/{repo}/pulls/comments/{comment_id}/reactions
                 <https://docs.github.com/en/rest/reference/reactions#list-reactions-for-a-pull-request-review-comment>`_
@@ -288,7 +299,7 @@ class PullRequestComment(CompletableGithubObject):
             headers={"Accept": Consts.mediaTypeReactionsPreview},
         )
 
-    def create_reaction(self, reaction_type: str) -> github.Reaction.Reaction:
+    def create_reaction(self, reaction_type: str) -> Reaction:
         """
         :calls: `POST /repos/{owner}/{repo}/pulls/comments/{comment_id}/reactions
                 <https://docs.github.com/en/rest/reference/reactions#create-reaction-for-a-pull-request-review-comment>`_
@@ -349,6 +360,8 @@ class PullRequestComment(CompletableGithubObject):
                 self._id = self._makeIntAttribute(int(id))
         if "in_reply_to_id" in attributes:  # pragma no branch
             self._in_reply_to_id = self._makeIntAttribute(attributes["in_reply_to_id"])
+        if "is_copilot_code_review" in attributes:  # pragma no branch
+            self._is_copilot_code_review = self._makeBoolAttribute(attributes["is_copilot_code_review"])
         if "line" in attributes:  # pragma no branch
             self._line = self._makeIntAttribute(attributes["line"])
         if "node_id" in attributes:  # pragma no branch

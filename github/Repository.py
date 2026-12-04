@@ -148,8 +148,11 @@
 # Copyright 2025 Ryosuke <88011751+nrysk@users.noreply.github.com>             #
 # Copyright 2025 Tan An Nie <121005973+tanannie22@users.noreply.github.com>    #
 # Copyright 2025 Zdenek Styblik <6183869+zstyblik@users.noreply.github.com>    #
+# Copyright 2025 Jens Keiner <jens.keiner@gmail.com>                           #
+# Copyright 2026 Chinedum Echeta <60179183+cecheta@users.noreply.github.com>   #
 # Copyright 2026 Enrico Minack <github@enrico.minack.dev>                      #
 # Copyright 2026 Matt Davis <35502728+matt-davis27@users.noreply.github.com>   #
+# Copyright 2026 Shannon Poole <1154610+shannon@users.noreply.github.com>      #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -178,8 +181,7 @@ from collections.abc import Iterable
 from datetime import date, datetime, timezone
 from typing import TYPE_CHECKING, Any
 
-from typing_extensions import deprecated
-
+import github.ActionsRepositoryPermissions
 import github.AdvisoryCredit
 import github.AdvisoryVulnerability
 import github.Artifact
@@ -202,6 +204,7 @@ import github.EnvironmentDeploymentBranchPolicy
 import github.EnvironmentProtectionRule
 import github.EnvironmentProtectionRuleReviewer
 import github.Event
+import github.GeneratedReleaseNotes
 import github.GitBlob
 import github.GitCommit
 import github.GithubObject
@@ -236,6 +239,7 @@ import github.RepositoryAdvisory
 import github.RepositoryDiscussion
 import github.RepositoryKey
 import github.RepositoryPreferences
+import github.Ruleset
 import github.Secret
 import github.SecretScanAlert
 import github.SecurityAndAnalysis
@@ -252,9 +256,10 @@ import github.Team
 import github.Variable
 import github.View
 import github.Workflow
+import github.WorkflowJob
 import github.WorkflowRun
 from github import Consts
-from github.GeneratedReleaseNotes import GeneratedReleaseNotes
+from github.compat import deprecated
 from github.GithubObject import (
     Attribute,
     CompletableGithubObject,
@@ -269,6 +274,9 @@ from github.GithubObject import (
 from github.PaginatedList import PaginatedList
 
 if TYPE_CHECKING:
+    from github.ActionsRepositoryPermissions import ActionsRepositoryPermissions
+    from github.AdvisoryCredit import AdvisoryCredit
+    from github.AdvisoryVulnerability import AdvisoryVulnerabilityInput
     from github.Artifact import Artifact
     from github.AuthenticatedUser import AuthenticatedUser
     from github.Autolink import Autolink
@@ -290,6 +298,7 @@ if TYPE_CHECKING:
     )
     from github.EnvironmentProtectionRuleReviewer import ReviewerParams
     from github.Event import Event
+    from github.GeneratedReleaseNotes import GeneratedReleaseNotes
     from github.GitBlob import GitBlob
     from github.GitCommit import GitCommit
     from github.GitRef import GitRef
@@ -298,6 +307,7 @@ if TYPE_CHECKING:
     from github.GitTag import GitTag
     from github.GitTree import GitTree
     from github.Hook import Hook
+    from github.HookDelivery import HookDelivery, HookDeliverySummary
     from github.InputGitAuthor import InputGitAuthor
     from github.InputGitTreeElement import InputGitTreeElement
     from github.Invitation import Invitation
@@ -319,9 +329,12 @@ if TYPE_CHECKING:
     from github.PullRequestComment import PullRequestComment
     from github.Referrer import Referrer
     from github.RepoCodeSecurityConfig import RepoCodeSecurityConfig
+    from github.RepositoryAdvisory import RepositoryAdvisory
     from github.RepositoryDiscussion import RepositoryDiscussion
     from github.RepositoryKey import RepositoryKey
     from github.RepositoryPreferences import RepositoryPreferences
+    from github.Ruleset import Ruleset
+    from github.Secret import Secret
     from github.SecretScanAlert import SecretScanAlert
     from github.SecurityAndAnalysis import SecurityAndAnalysis
     from github.SelfHostedActionsRunner import SelfHostedActionsRunner
@@ -334,8 +347,10 @@ if TYPE_CHECKING:
     from github.StatsPunchCard import StatsPunchCard
     from github.Tag import Tag
     from github.Team import Team
+    from github.Variable import Variable
     from github.View import View
     from github.Workflow import Workflow
+    from github.WorkflowJob import WorkflowJob
     from github.WorkflowRun import WorkflowRun
 
 
@@ -403,6 +418,7 @@ class Repository(CompletableGithubObject):
         self._has_issues: Attribute[bool] = NotSet
         self._has_pages: Attribute[bool] = NotSet
         self._has_projects: Attribute[bool] = NotSet
+        self._has_pull_requests: Attribute[bool] = NotSet
         self._has_wiki: Attribute[bool] = NotSet
         self._homepage: Attribute[str] = NotSet
         self._hooks_url: Attribute[str] = NotSet
@@ -434,6 +450,7 @@ class Repository(CompletableGithubObject):
         self._parent: Attribute[Repository] = NotSet
         self._permissions: Attribute[Permissions] = NotSet
         self._private: Attribute[bool] = NotSet
+        self._pull_request_creation_policy: Attribute[str] = NotSet
         self._pulls_url: Attribute[str] = NotSet
         self._pushed_at: Attribute[datetime] = NotSet
         self._releases_url: Attribute[str] = NotSet
@@ -815,6 +832,11 @@ class Repository(CompletableGithubObject):
         return self._has_projects.value
 
     @property
+    def has_pull_requests(self) -> bool:
+        self._completeIfNotSet(self._has_pull_requests)
+        return self._has_pull_requests.value
+
+    @property
     def has_wiki(self) -> bool:
         """
         :type: bool
@@ -1054,6 +1076,11 @@ class Repository(CompletableGithubObject):
         return self._private.value
 
     @property
+    def pull_request_creation_policy(self) -> str:
+        self._completeIfNotSet(self._pull_request_creation_policy)
+        return self._pull_request_creation_policy.value
+
+    @property
     def pulls_url(self) -> str:
         """
         :type: string
@@ -1213,7 +1240,7 @@ class Repository(CompletableGithubObject):
         return self._temp_clone_token.value
 
     @property
-    def template_repository(self) -> github.Repository.Repository:
+    def template_repository(self) -> Repository:
         self._completeIfNotSet(self._template_repository)
         return self._template_repository.value
 
@@ -1386,9 +1413,7 @@ class Repository(CompletableGithubObject):
             self._requester, url=f"{self.url}/compare/{base}...{head}", per_page=comparison_commits_per_page
         )
 
-    def create_autolink(
-        self, key_prefix: str, url_template: str, is_alphanumeric: Opt[bool] = NotSet
-    ) -> github.Autolink.Autolink:
+    def create_autolink(self, key_prefix: str, url_template: str, is_alphanumeric: Opt[bool] = NotSet) -> Autolink:
         """
         :calls: `POST /repos/{owner}/{repo}/autolinks <http://docs.github.com/en/rest/reference/repos>`_
         :param key_prefix: string
@@ -1591,9 +1616,9 @@ class Repository(CompletableGithubObject):
         assert isinstance(tag_name, str), tag_name
         assert isinstance(previous_tag_name, str) or is_optional(previous_tag_name, str), previous_tag_name
         assert isinstance(target_commitish, str) or is_optional(target_commitish, str), target_commitish
-        assert isinstance(configuration_file_path, str) or is_optional(
-            configuration_file_path, str
-        ), configuration_file_path
+        assert isinstance(configuration_file_path, str) or is_optional(configuration_file_path, str), (
+            configuration_file_path
+        )
 
         post_parameters = NotSet.remove_unset_items(
             {
@@ -1608,7 +1633,7 @@ class Repository(CompletableGithubObject):
             "POST", f"{self.url}/releases/generate-notes", input=post_parameters
         )
 
-        return GeneratedReleaseNotes(self._requester, headers, data)
+        return github.GeneratedReleaseNotes.GeneratedReleaseNotes(self._requester, headers, data)
 
     def create_git_tag(
         self,
@@ -1837,8 +1862,9 @@ class Repository(CompletableGithubObject):
         body: Opt[str] = NotSet,
         maintainer_can_modify: Opt[bool] = NotSet,
         draft: Opt[bool] = NotSet,
-        issue: Opt[github.Issue.Issue] = NotSet,
-    ) -> github.PullRequest.PullRequest:
+        issue: Opt[Issue] = NotSet,
+        head_repo: Opt[str] = NotSet,
+    ) -> PullRequest:
         """
         :calls: `POST /repos/{owner}/{repo}/pulls <https://docs.github.com/en/free-pro-team@latest/rest/pulls/pulls?apiVersion=2022-11-28#create-a-pull-request>`_
         """
@@ -1849,6 +1875,7 @@ class Repository(CompletableGithubObject):
         assert is_optional(maintainer_can_modify, bool), maintainer_can_modify
         assert is_optional(draft, bool), draft
         assert is_optional(issue, github.Issue.Issue), issue
+        assert is_optional(head_repo, str), head_repo
 
         post_parameters = NotSet.remove_unset_items(
             {
@@ -1858,6 +1885,7 @@ class Repository(CompletableGithubObject):
                 "body": body,
                 "maintainer_can_modify": maintainer_can_modify,
                 "draft": draft,
+                "head_repo": head_repo,
             }
         )
 
@@ -1873,10 +1901,10 @@ class Repository(CompletableGithubObject):
         description: str,
         severity_or_cvss_vector_string: str,
         cve_id: str | None = None,
-        vulnerabilities: Iterable[github.AdvisoryVulnerability.AdvisoryVulnerabilityInput] | None = None,
+        vulnerabilities: Iterable[AdvisoryVulnerabilityInput] | None = None,
         cwe_ids: Iterable[str] | None = None,
-        credits: Iterable[github.AdvisoryCredit.AdvisoryCredit] | None = None,
-    ) -> github.RepositoryAdvisory.RepositoryAdvisory:
+        credits: Iterable[AdvisoryCredit] | None = None,
+    ) -> RepositoryAdvisory:
         """
         :calls: `POST /repos/{owner}/{repo}/security-advisories <https://docs.github.com/en/rest/security-advisories/repository-advisories>`_
         :param summary: string
@@ -1905,10 +1933,10 @@ class Repository(CompletableGithubObject):
         description: str,
         severity_or_cvss_vector_string: str,
         cve_id: str | None = None,
-        vulnerabilities: Iterable[github.AdvisoryVulnerability.AdvisoryVulnerabilityInput] | None = None,
+        vulnerabilities: Iterable[AdvisoryVulnerabilityInput] | None = None,
         cwe_ids: Iterable[str] | None = None,
-        credits: Iterable[github.AdvisoryCredit.AdvisoryCredit] | None = None,
-    ) -> github.RepositoryAdvisory.RepositoryAdvisory:
+        credits: Iterable[AdvisoryCredit] | None = None,
+    ) -> RepositoryAdvisory:
         """
         :calls: `POST /repos/{owner}/{repo}/security-advisories/reports <https://docs.github.com/en/rest/security-advisories/repository-advisories#privately-report-a-security-vulnerability>`_
         :param summary: string
@@ -1937,11 +1965,11 @@ class Repository(CompletableGithubObject):
         description: str,
         severity_or_cvss_vector_string: str,
         cve_id: str | None,
-        vulnerabilities: Iterable[github.AdvisoryVulnerability.AdvisoryVulnerabilityInput] | None,
+        vulnerabilities: Iterable[AdvisoryVulnerabilityInput] | None,
         cwe_ids: Iterable[str] | None,
-        credits: Iterable[github.AdvisoryCredit.AdvisoryCredit] | None,
+        credits: Iterable[AdvisoryCredit] | None,
         private_vulnerability_reporting: bool,
-    ) -> github.RepositoryAdvisory.RepositoryAdvisory:
+    ) -> RepositoryAdvisory:
         if vulnerabilities is None:
             vulnerabilities = []
         if cwe_ids is None:
@@ -2006,7 +2034,7 @@ class Repository(CompletableGithubObject):
         secret_name: str,
         unencrypted_value: str,
         secret_type: str = "actions",
-    ) -> github.Secret.Secret:
+    ) -> Secret:
         """
         :calls: `PUT /repos/{owner}/{repo}/actions/secrets/{secret_name} <https://docs.github.com/en/rest/actions/secrets#get-a-repository-secret>`_
         :calls: `PUT /repos/{owner}/{repo}/dependabot/secrets/{secret_name} <https://docs.github.com/en/rest/actions/secrets#get-a-repository-secret>`_
@@ -2035,7 +2063,7 @@ class Repository(CompletableGithubObject):
     def get_secrets(
         self,
         secret_type: str = "actions",
-    ) -> PaginatedList[github.Secret.Secret]:
+    ) -> PaginatedList[Secret]:
         """
         Gets all repository secrets :param secret_type: string options actions or dependabot.
         """
@@ -2052,9 +2080,10 @@ class Repository(CompletableGithubObject):
             list_item="secrets",
         )
 
-    def get_secret(self, secret_name: str, secret_type: str = "actions") -> github.Secret.Secret:
+    def get_secret(self, secret_name: str, secret_type: str = "actions") -> Secret:
         """
         :calls: `GET /repos/{owner}/{repo}/actions/secrets/{secret_name} <https://docs.github.com/en/rest/actions/secrets#get-an-organization-secret>`_
+        :calls: `GET /repos/{owner}/{repo}/dependabot/secrets/{secret_name} <https://docs.github.com/en/rest/actions/dependabot#get-an-organization-secret>`_
         :param secret_type: string options actions or dependabot
         """
         assert isinstance(secret_name, str), secret_name
@@ -2064,7 +2093,7 @@ class Repository(CompletableGithubObject):
         url = f"{self.url}/{secret_type}/secrets/{secret_name}"
         return github.Secret.Secret(self._requester, url=url)
 
-    def create_variable(self, variable_name: str, value: str) -> github.Variable.Variable:
+    def create_variable(self, variable_name: str, value: str) -> Variable:
         """
         :calls: `POST /repos/{owner}/{repo}/actions/variables/{name} <https://docs.github.com/en/rest/actions/variables#create-a-repository-variable>`_
         """
@@ -2088,7 +2117,7 @@ class Repository(CompletableGithubObject):
             completed=False,
         )
 
-    def get_variables(self) -> PaginatedList[github.Variable.Variable]:
+    def get_variables(self) -> PaginatedList[Variable]:
         """
         Gets all repository variables :rtype: :class:`PaginatedList` of :class:`github.Variable.Variable`
         """
@@ -2101,7 +2130,7 @@ class Repository(CompletableGithubObject):
             list_item="variables",
         )
 
-    def get_variable(self, variable_name: str) -> github.Variable.Variable:
+    def get_variable(self, variable_name: str) -> Variable:
         """
         :calls: `GET /repos/{owner}/{repo}/actions/variables/{name} <https://docs.github.com/rest/actions/variables#get-a-repository-variable>`_
         :param variable_name: string
@@ -2352,7 +2381,6 @@ class Repository(CompletableGithubObject):
         :param permission: string
         :rtype: :class:`PaginatedList` of :class:`github.NamedUser.NamedUser`
         """
-
         url_parameters = dict()
         allowed_affiliations = ["outside", "direct", "all"]
         allowed_permissions = ["pull", "triage", "push", "maintain", "admin"]
@@ -2395,10 +2423,11 @@ class Repository(CompletableGithubObject):
             None,
         )
 
+    # v3: sha should be renamed to ref, which breaks user code like get_commit(sha=...)
     def get_commit(self, sha: str, *, commit_files_per_page: int | None = None) -> Commit:
         """
-        :calls: `GET /repos/{owner}/{repo}/commits/{ref} <https://docs.github.com/en/rest/reference/repos#commits>`_
-        :param sha: string
+        :calls: `GET /repos/{owner}/{repo}/commits/{ref} <https://docs.github.com/en/rest/commits/commits#get-a-commit>`_
+        :param sha: string, the commit SHA, but also a branch name or a tag name, as the API accepts any ref here
         :param commit_files_per_page: int Number of files retrieved with the commit. Iterating over the files property will fetch pages of this size. Default is 300. Maximum is 300. At most 3000 files can be retrieved.
         :rtype: :class:`github.Commit.Commit`
         """
@@ -2596,6 +2625,9 @@ class Repository(CompletableGithubObject):
         number: int,
         discussion_graphql_schema: str,
     ) -> RepositoryDiscussion:
+        """
+        :graphql: `query Repository.discussion <https://docs.github.com/en/graphql/reference/repos#object-repository>`_
+        """
         assert isinstance(number, int), number
         if not discussion_graphql_schema.startswith("\n"):
             discussion_graphql_schema = f" {discussion_graphql_schema} "
@@ -2627,6 +2659,9 @@ class Repository(CompletableGithubObject):
         category_id: str | None = None,
         states: list[str] | None = None,
     ) -> PaginatedList[RepositoryDiscussion]:
+        """
+        :graphql: `query Repository.discussions <https://docs.github.com/en/graphql/reference/repos#object-repository>`_
+        """
         if not discussion_graphql_schema.startswith("\n"):
             discussion_graphql_schema = f" {discussion_graphql_schema} "
         query = (
@@ -2715,7 +2750,6 @@ class Repository(CompletableGithubObject):
         :rtype: :class:`PaginatedList` of :class:`github.Project.Project`
         :param state: string
         """
-
         url_parameters = dict()
         if is_defined(state):
             url_parameters["state"] = state
@@ -2794,7 +2828,7 @@ class Repository(CompletableGithubObject):
 
     def get_repository_advisories(
         self,
-    ) -> PaginatedList[github.RepositoryAdvisory.RepositoryAdvisory]:
+    ) -> PaginatedList[RepositoryAdvisory]:
         """
         :calls: `GET /repos/{owner}/{repo}/security-advisories <https://docs.github.com/en/rest/security-advisories/repository-advisories>`_
         :rtype: :class:`PaginatedList` of :class:`github.RepositoryAdvisory.RepositoryAdvisory`
@@ -2806,7 +2840,7 @@ class Repository(CompletableGithubObject):
             None,
         )
 
-    def get_repository_advisory(self, ghsa: str) -> github.RepositoryAdvisory.RepositoryAdvisory:
+    def get_repository_advisory(self, ghsa: str) -> RepositoryAdvisory:
         """
         :calls: `GET /repos/{owner}/{repo}/security-advisories/{ghsa_id} <https://docs.github.com/en/rest/security-advisories/repository-advisories>`_
         :param ghsa: string
@@ -2816,6 +2850,74 @@ class Repository(CompletableGithubObject):
         ghsa = urllib.parse.quote(ghsa)
         headers, data = self._requester.requestJsonAndCheck("GET", f"{self.url}/security-advisories/{ghsa}")
         return github.RepositoryAdvisory.RepositoryAdvisory(self._requester, headers, data)
+
+    def get_rulesets(self, includes_parents: bool = True, targets: Opt[list[str]] = NotSet) -> PaginatedList[Ruleset]:
+        """
+        :calls: `GET /repos/{owner}/{repo}/rulesets <https://docs.github.com/en/rest/repos/rules#get-all-repository-rulesets>`_
+        :param includes_parents: bool
+        :param targets: list of string
+        """
+        assert isinstance(includes_parents, bool), includes_parents
+        assert is_optional_list(targets, str), targets
+        url_parameters: dict[str, Any] = {"includes_parents": includes_parents}
+        if is_defined(targets):
+            url_parameters["targets"] = ",".join(targets)
+        return PaginatedList(
+            github.Ruleset.Ruleset,
+            self._requester,
+            f"{self.url}/rulesets",
+            url_parameters,
+        )
+
+    def get_ruleset(self, ruleset_id: int) -> Ruleset:
+        """
+        :calls: `GET /repos/{owner}/{repo}/rulesets/{ruleset_id} <https://docs.github.com/en/rest/repos/rules#get-a-repository-ruleset>`_
+        :param ruleset_id: int
+        """
+        assert isinstance(ruleset_id, int), ruleset_id
+        attrs = {"id": ruleset_id, "url": f"{self.url}/rulesets/{ruleset_id}"}
+        return github.Ruleset.Ruleset(self._requester, attributes=attrs)
+
+    def create_ruleset(
+        self,
+        name: str,
+        target: str,
+        enforcement: str,
+        bypass_actors: Opt[list[dict[str, Any]]] = NotSet,
+        conditions: Opt[dict[str, Any]] = NotSet,
+        rules: Opt[list[dict[str, Any]]] = NotSet,
+    ) -> Ruleset:
+        """
+        :calls: `POST /repos/{owner}/{repo}/rulesets <https://docs.github.com/en/rest/repos/rules#create-a-repository-ruleset>`_
+        :param name: string
+        :param target: string
+        :param enforcement: string
+        :param bypass_actors: list of dict
+        :param conditions: dict
+        :param rules: list of dict
+        """
+        assert isinstance(name, str), name
+        assert isinstance(target, str), target
+        assert target in ["branch", "tag", "push"], target
+        assert isinstance(enforcement, str), enforcement
+        assert enforcement in ["active", "disabled", "evaluate"], enforcement
+        assert is_optional_list(bypass_actors, dict), bypass_actors
+        assert is_optional(conditions, dict), conditions
+        assert is_optional_list(rules, dict), rules
+
+        post_parameters = NotSet.remove_unset_items(
+            {
+                "name": name,
+                "target": target,
+                "enforcement": enforcement,
+                "bypass_actors": bypass_actors,
+                "conditions": conditions,
+                "rules": rules,
+            }
+        )
+
+        headers, data = self._requester.requestJsonAndCheck("POST", f"{self.url}/rulesets", input=post_parameters)
+        return github.Ruleset.Ruleset(self._requester, headers, data, completed=True)
 
     def update_file(
         self,
@@ -3125,7 +3227,7 @@ class Repository(CompletableGithubObject):
         """
         return PaginatedList(github.Hook.Hook, self._requester, f"{self.url}/hooks", None)
 
-    def get_hook_delivery(self, hook_id: int, delivery_id: int) -> github.HookDelivery.HookDelivery:
+    def get_hook_delivery(self, hook_id: int, delivery_id: int) -> HookDelivery:
         """
         :calls: `GET /repos/{owner}/{repo}/hooks/{hook_id}/deliveries/{delivery_id} <https://docs.github.com/en/rest/webhooks/repo-deliveries>`_
         :param hook_id: integer
@@ -3139,7 +3241,7 @@ class Repository(CompletableGithubObject):
         )
         return github.HookDelivery.HookDelivery(self._requester, headers, data)
 
-    def get_hook_deliveries(self, hook_id: int) -> PaginatedList[github.HookDelivery.HookDeliverySummary]:
+    def get_hook_deliveries(self, hook_id: int) -> PaginatedList[HookDeliverySummary]:
         """
         :calls: `GET /repos/{owner}/{repo}/hooks/{hook_id}/deliveries <https://docs.github.com/en/rest/webhooks/repo-deliveries>`_
         :param hook_id: integer
@@ -3174,7 +3276,7 @@ class Repository(CompletableGithubObject):
         sort: Opt[str] = NotSet,
         direction: Opt[str] = NotSet,
         since: Opt[datetime] = NotSet,
-        creator: Opt[NamedUser] = NotSet,
+        creator: Opt[NamedUser | str] = NotSet,
         type: Opt[str] = NotSet,
     ) -> PaginatedList[Issue]:
         """
@@ -3229,10 +3331,10 @@ class Repository(CompletableGithubObject):
         if is_defined(since):
             url_parameters["since"] = since.strftime("%Y-%m-%dT%H:%M:%SZ")
         if is_defined(creator):
-            if isinstance(creator, str):
-                url_parameters["creator"] = creator
-            else:
+            if isinstance(creator, github.NamedUser.NamedUser):
                 url_parameters["creator"] = creator._identity
+            else:
+                url_parameters["creator"] = creator
         return PaginatedList(github.Issue.Issue, self._requester, f"{self.url}/issues", url_parameters)
 
     def get_issues_comments(
@@ -3345,7 +3447,6 @@ class Repository(CompletableGithubObject):
         :calls: `GET /repos/{owner}/{repo}/license <https://docs.github.com/en/rest/reference/licenses>`_
         :rtype: :class:`github.ContentFile.ContentFile`
         """
-
         headers, data = self._requester.requestJsonAndCheck("GET", f"{self.url}/license")
         return github.ContentFile.ContentFile(self._requester, headers, data, completed=True)
 
@@ -3713,6 +3814,14 @@ class Repository(CompletableGithubObject):
         """
         return PaginatedList(github.NamedUser.NamedUser, self._requester, f"{self.url}/watchers", None)
 
+    def get_actions_permissions(self) -> ActionsRepositoryPermissions:
+        """
+        :calls: `GET /repos/{owner}/{repo}/actions/permissions <https://docs.github.com/en/rest/actions/permissions#get-github-actions-permissions-for-a-repository>`_
+        :rtype: :class:`github.ActionsRepositoryPermissions.ActionsRepositoryPermissions`
+        """
+        url = f"{self.url}/actions/permissions"
+        return github.ActionsRepositoryPermissions.ActionsRepositoryPermissions(self._requester, url=url)
+
     def get_workflows(self) -> PaginatedList[Workflow]:
         """
         :calls: `GET /repos/{owner}/{repo}/actions/workflows <https://docs.github.com/en/rest/reference/actions#workflows>`_
@@ -3812,6 +3921,16 @@ class Repository(CompletableGithubObject):
         url = f"{self.url}/actions/runs/{id_}"
         return github.WorkflowRun.WorkflowRun(self._requester, url=url)
 
+    def get_workflow_job(self, id_: int) -> WorkflowJob:
+        """
+        :calls: `GET /repos/{owner}/{repo}/actions/jobs/{job_id} <https://docs.github.com/en/rest/actions/workflow-jobs#get-a-job-for-a-workflow-run>`_
+        :param id_: int
+        :rtype: :class:`github.WorkflowJob.WorkflowJob`
+        """
+        assert isinstance(id_, int)
+        url = f"{self.url}/actions/jobs/{id_}"
+        return github.WorkflowJob.WorkflowJob(self._requester, url=url)
+
     def has_in_assignees(self, assignee: str | NamedUser) -> bool:
         """
         :calls: `GET /repos/{owner}/{repo}/assignees/{assignee} <https://docs.github.com/en/rest/reference/issues#assignees>`_
@@ -3898,7 +4017,6 @@ class Repository(CompletableGithubObject):
         :param before: datetime
         :rtype: :class:`PaginatedList` of :class:`github.Notification.Notification`
         """
-
         assert is_optional(all, bool), all
         assert is_optional(participating, bool), participating
         assert is_optional(since, datetime), since
@@ -4069,9 +4187,9 @@ class Repository(CompletableGithubObject):
         :param runner: int or :class:`github.SelfHostedActionsRunner.SelfHostedActionsRunner`
         :rtype: bool
         """
-        assert isinstance(runner, github.SelfHostedActionsRunner.SelfHostedActionsRunner) or isinstance(
-            runner, int
-        ), runner
+        assert isinstance(runner, github.SelfHostedActionsRunner.SelfHostedActionsRunner) or isinstance(runner, int), (
+            runner
+        )
 
         if isinstance(runner, github.SelfHostedActionsRunner.SelfHostedActionsRunner):
             runner = runner.id
@@ -4089,7 +4207,8 @@ class Repository(CompletableGithubObject):
         assert is_autolink or isinstance(autolink, int), autolink
 
         status, _, _ = self._requester.requestJson(
-            "DELETE", f"{self.url}/autolinks/{autolink.id if is_autolink else autolink}"  # type: ignore
+            "DELETE",
+            f"{self.url}/autolinks/{autolink.id if is_autolink else autolink}",  # type: ignore
         )
         return status == 204
 
@@ -4253,7 +4372,6 @@ class Repository(CompletableGithubObject):
         :param name: str
         :rtype: :class:`PaginatedList` of :class:`github.Artifact.Artifact`
         """
-
         assert is_optional(name, str), name
 
         param = {key: value for key, value in {"name": name}.items() if is_defined(value)}
@@ -4305,9 +4423,9 @@ class Repository(CompletableGithubObject):
         allowed_severities = ["critical", "high", "medium", "low", "warning", "note", "error"]
         assert is_optional(tool_name, str), tool_name
         assert is_optional(tool_guid, str), tool_guid
-        assert (
-            tool_name is NotSet or tool_guid is NotSet
-        ), "You can specify the tool by using either tool_guid or tool_name, but not both."
+        assert tool_name is NotSet or tool_guid is NotSet, (
+            "You can specify the tool by using either tool_guid or tool_name, but not both."
+        )
         assert is_optional(ref, str), ref
         assert is_optional(pr, int), pr
         assert sort in allowed_sorts + [NotSet], f"Sort can be one of {', '.join(allowed_sorts)}"
@@ -4385,9 +4503,9 @@ class Repository(CompletableGithubObject):
         # assert secret_type in allowed_secret_types + [NotSet], \
         # "Secret_type can be one of the tokens listed on \
         # https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns#supported-secrets"
-        assert resolution in allowed_resolutions + [
-            NotSet
-        ], f"Resolution can be one of {', '.join(allowed_resolutions)}"
+        assert resolution in allowed_resolutions + [NotSet], (
+            f"Resolution can be one of {', '.join(allowed_resolutions)}"
+        )
         assert sort in allowed_sorts + [NotSet], f"Sort can be one of {', '.join(allowed_sorts)}"
         assert direction in allowed_directions + [NotSet], f"Direction can be one of {', '.join(allowed_directions)}"
         assert validity in allowed_validities + [NotSet], f"Validity can be one of {', '.join(allowed_validities)}"
@@ -4603,7 +4721,9 @@ class Repository(CompletableGithubObject):
                 "no_bandwidth",
                 "not_used",
                 "tolerable_risk",
-            ], "Dismissed reason can be one of ['fix_started', 'inaccurate', 'no_bandwidth', 'not_used', 'tolerable_risk']"
+            ], (
+                "Dismissed reason can be one of ['fix_started', 'inaccurate', 'no_bandwidth', 'not_used', 'tolerable_risk']"
+            )
         assert is_optional(dismissed_comment, str), dismissed_comment
         headers, data = self._requester.requestJsonAndCheck(
             "PATCH",
@@ -4780,6 +4900,8 @@ class Repository(CompletableGithubObject):
             self._has_pages = self._makeBoolAttribute(attributes["has_pages"])
         if "has_projects" in attributes:  # pragma no branch
             self._has_projects = self._makeBoolAttribute(attributes["has_projects"])
+        if "has_pull_requests" in attributes:  # pragma no branch
+            self._has_pull_requests = self._makeBoolAttribute(attributes["has_pull_requests"])
         if "has_wiki" in attributes:  # pragma no branch
             self._has_wiki = self._makeBoolAttribute(attributes["has_wiki"])
         if "homepage" in attributes:  # pragma no branch
@@ -4865,6 +4987,8 @@ class Repository(CompletableGithubObject):
             self._permissions = self._makeClassAttribute(github.Permissions.Permissions, attributes["permissions"])
         if "private" in attributes:  # pragma no branch
             self._private = self._makeBoolAttribute(attributes["private"])
+        if "pull_request_creation_policy" in attributes:  # pragma no branch
+            self._pull_request_creation_policy = self._makeStringAttribute(attributes["pull_request_creation_policy"])
         if "pulls_url" in attributes:  # pragma no branch
             self._pulls_url = self._makeStringAttribute(attributes["pulls_url"])
         if "pushed_at" in attributes:  # pragma no branch
@@ -4910,9 +5034,7 @@ class Repository(CompletableGithubObject):
         if "temp_clone_token" in attributes:  # pragma no branch
             self._temp_clone_token = self._makeStringAttribute(attributes["temp_clone_token"])
         if "template_repository" in attributes:  # pragma no branch
-            self._template_repository = self._makeClassAttribute(
-                github.Repository.Repository, attributes["template_repository"]
-            )
+            self._template_repository = self._makeClassAttribute(Repository, attributes["template_repository"])
         if "topics" in attributes:  # pragma no branch
             self._topics = self._makeListOfStringsAttribute(attributes["topics"])
         if "trees_url" in attributes:  # pragma no branch
@@ -4956,11 +5078,23 @@ class RepositorySearchResult(Repository):
 
     def _initAttributes(self) -> None:
         super()._initAttributes()
+        self._has_pull_requests: Attribute[bool] = NotSet
+        self._pull_request_creation_policy: Attribute[str] = NotSet
         self._score: Attribute[float] = NotSet
         self._text_matches: Attribute[dict[str, Any]] = NotSet
 
     def __repr__(self) -> str:
         return self.get__repr__({"full_name": self._full_name.value, "score": self._score.value})
+
+    @property
+    def has_pull_requests(self) -> bool:
+        self._completeIfNotSet(self._has_pull_requests)
+        return self._has_pull_requests.value
+
+    @property
+    def pull_request_creation_policy(self) -> str:
+        self._completeIfNotSet(self._pull_request_creation_policy)
+        return self._pull_request_creation_policy.value
 
     @property
     def score(self) -> float:
@@ -4974,6 +5108,10 @@ class RepositorySearchResult(Repository):
 
     def _useAttributes(self, attributes: dict[str, Any]) -> None:
         super()._useAttributes(attributes)
+        if "has_pull_requests" in attributes:  # pragma no branch
+            self._has_pull_requests = self._makeBoolAttribute(attributes["has_pull_requests"])
+        if "pull_request_creation_policy" in attributes:  # pragma no branch
+            self._pull_request_creation_policy = self._makeStringAttribute(attributes["pull_request_creation_policy"])
         if "score" in attributes:  # pragma no branch
             self._score = self._makeFloatAttribute(attributes["score"])
         if "text_matches" in attributes:  # pragma no branch

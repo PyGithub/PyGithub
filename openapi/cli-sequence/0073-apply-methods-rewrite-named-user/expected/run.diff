@@ -1,0 +1,78 @@
+diff --unified --recursive --new-file before/github/NamedUser.py after/github/NamedUser.py
+--- before/github/NamedUser.py	YYYY-MM-DD HH:MM:SS +0000
++++ after/github/NamedUser.py	YYYY-MM-DD HH:MM:SS +0000
+@@ -███,██ +███,██ @@
+     )
+     @openapi_parameter(name="owner", input=True, docstring_prepend='- "{owner}": ')
+     @openapi_parameter(name="repo", input=True, docstring_prepend='- "{repo}": ')
+-    def get_repo(self, name: str) -> dict[str, Any]:
++    def get_repo(self, name: str) -> Repository:
+         """
+         Get a repository
+ 
+@@ -███,██ +███,██ @@
+         type: Opt[str] = NotSet,
+         sort: Opt[str] = NotSet,
+         direction: Opt[str] = NotSet,
+-    ) -> PaginatedList[dict[str, Any]]:
++    ) -> PaginatedList[Repository]:
+         """
+         List repositories for a user
+ 
+diff --unified --recursive --new-file before/openapi.index after/openapi.index
+--- before/openapi.index	YYYY-MM-DD HH:MM:SS +0000
++++ after/openapi.index	YYYY-MM-DD HH:MM:SS +0000
+@@ -███,██ +███,██ @@
+           },
+           "name": "get_repo",
+           "returns": [
+-            "dict[str, Any]"
++            "Repository"
+           ]
+         },
+         "get_repos": {
+@@ -███,██ +███,██ @@
+           },
+           "name": "get_repos",
+           "returns": [
+-            "PaginatedList[dict[str, Any]]"
++            "PaginatedList[Repository]"
+           ]
+         },
+         "get_starred": {
+@@ -███,██ +███,██ @@
+     "path_to_return_classes": {
+       "/repos/{owner}/{repo}": {
+         "get": [
+-          "dict[str, Any]"
++          "Repository"
+         ]
+       },
+       "/repos/{owner}/{repo}/issues/comments/{comment_id}/reactions": {
+@@ -███,██ +███,██ @@
+       },
+       "/users/{username}/repos": {
+         "get": [
+-          "PaginatedList[dict[str, Any]]"
++          "PaginatedList[Repository]"
+         ]
+       },
+       "/users/{username}/starred": {
+@@ -███,██ +███,██ @@
+             "class": "NamedUser",
+             "name": "get_repo",
+             "returns": [
+-              "dict[str, Any]"
++              "Repository"
+             ]
+           }
+         ]
+@@ -███,██ +███,██ @@
+             "class": "NamedUser",
+             "name": "get_repos",
+             "returns": [
+-              "PaginatedList[dict[str, Any]]"
++              "PaginatedList[Repository]"
+             ]
+           }
+         ]

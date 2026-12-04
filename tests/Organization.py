@@ -50,6 +50,9 @@
 # Copyright 2025 Pavel Abramov <31950564+uncleDecart@users.noreply.github.com> #
 # Copyright 2025 Zachary <6599715+interifter@users.noreply.github.com>         #
 # Copyright 2026 Enrico Minack <github@enrico.minack.dev>                      #
+# Copyright 2026 Jay Chawla <92621202+chawlajay9@users.noreply.github.com>     #
+# Copyright 2026 Krishna Chaitanya <krishnabkc15@gmail.com>                    #
+# Copyright 2026 Noethix <ryuga.rago1111@gmail.com>                            #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -377,6 +380,21 @@ class Organization(Framework.TestCase):
         self.assertListKeyEqual(repos, lambda r: r.name, ["FatherBeaver", "PyGithub"])
         self.assertListKeyEqual(repos, lambda r: r.has_pages, [True, True])
 
+    def testInvitationsDeprecated(self):
+        with self.assertWarns(DeprecationWarning) as warning:
+            invitations = list(self.org.invitations())
+        self.assertEqual(len(invitations), 1)
+        self.assertEqual(invitations[0].id, 28984230)
+        self.assertWarning(warning, "Use get_invitations instead")
+
+    def testFailedInvitations(self):
+        invitations = list(self.org.get_failed_invitations())
+        self.assertEqual(len(invitations), 1)
+        self.assertEqual(invitations[0].id, 28984230)
+        self.assertEqual(invitations[0].email, "foo@bar.org")
+        self.assertEqual(invitations[0].failed_at, "2021-10-13T13:32:33Z")
+        self.assertEqual(invitations[0].failed_reason, "Email address is invalid")
+
     def testGetEvents(self):
         self.assertListKeyEqual(
             self.org.get_events(),
@@ -625,6 +643,13 @@ class Organization(Framework.TestCase):
         variable = self.org.create_variable("variable-name", "variable-value", "all")
         self.assertIsNotNone(variable)
 
+    def testCreateVariableUrl(self):
+        variable = self.org.create_variable("variable-name", "variable-value", "all")
+        self.assertEqual(
+            variable.url,
+            "https://api.github.com/orgs/BeaverSoftware/actions/variables/variable-name",
+        )
+
     def testCreateVariableSelected(self):
         repos = [self.org.get_repo("TestPyGithub"), self.org.get_repo("FatherBeaver")]
         variable = self.org.create_variable("variable-name", "variable-value", "selected", repos)
@@ -638,6 +663,7 @@ class Organization(Framework.TestCase):
         self.assertEqual(variable.created_at, datetime(2019, 8, 10, 14, 59, 22, tzinfo=timezone.utc))
         self.assertEqual(variable.updated_at, datetime(2020, 1, 10, 14, 59, 22, tzinfo=timezone.utc))
         self.assertEqual(variable.visibility, "selected")
+        self.assertEqual(variable.value, "variable-value123")
         self.assertEqual(list(variable.selected_repositories), repos)
         self.assertEqual(variable.url, "https://api.github.com/orgs/BeaverSoftware/actions/variables/variable-name")
 
@@ -650,6 +676,37 @@ class Organization(Framework.TestCase):
     def testGetVariables(self):
         variables = self.org.get_variables()
         self.assertEqual(len(list(variables)), 1)
+
+    def testEditVariable(self):
+        variable = self.org.get_variable("variable-name")
+        self.assertTrue(variable.edit("variable-value-updated"))
+
+    @mock.patch("github.PublicKey.encrypt")
+    def testEditSecret(self, encrypt):
+        # encrypt returns a non-deterministic value, we need to mock it so the replay data matches
+        encrypt.return_value = "M+5Fm/BqTfB90h3nC7F3BoZuu3nXs+/KtpXwxm9gG211tbRo0F5UiN0OIfYT83CKcx9oKES9Va4E96/b"
+        secret = self.org.get_secret("secret-name")
+        # The edit must seal the value via the org public key and PUT
+        # {key_id, encrypted_value, visibility}; it must never send the plaintext value.
+        self.assertTrue(secret.edit("secret-value-updated"))
+        # the plaintext value is passed through the public key encryption, never sent raw
+        self.assertEqual(encrypt.call_count, 1)
+        self.assertIn("secret-value-updated", encrypt.call_args.args)
+
+    @mock.patch("github.PublicKey.encrypt")
+    def testEditSecretSelected(self, encrypt):
+        repos = [self.org.get_repo("TestPyGithub"), self.org.get_repo("FatherBeaver")]
+        # encrypt returns a non-deterministic value, we need to mock it so the replay data matches
+        encrypt.return_value = "M+5Fm/BqTfB90h3nC7F3BoZuu3nXs+/KtpXwxm9gG211tbRo0F5UiN0OIfYT83CKcx9oKES9Va4E96/b"
+        secret = self.org.get_secret("secret-name")
+        self.assertTrue(
+            secret.edit(
+                "secret-value-updated",
+                visibility="selected",
+                secret_type="actions",
+                selected_repositories=repos,
+            )
+        )
 
     @mock.patch("github.PublicKey.encrypt")
     def testCreateActionsSecret(self, encrypt):
@@ -762,6 +819,7 @@ class Organization(Framework.TestCase):
             required=True,
             default_value="foo",
             description="description",
+            values_editable_by="org_actors",
         )
         created_property = self.org.create_custom_property(custom_property)
         self.assertEqual(created_property.property_name, "property_1")
@@ -785,6 +843,8 @@ class Organization(Framework.TestCase):
         self.assertEqual(custom_property.required, True)
         self.assertEqual(custom_property.default_value, "foo")
         self.assertEqual(custom_property.description, "description")
+        self.assertEqual(custom_property.regex, "^[a-z]+$")
+        self.assertEqual(custom_property.require_explicit_values, True)
         self.assertEqual(custom_property.url, "https://api.github.com/orgs/BeaverSoftware/properties/schema/property_1")
         self.assertEqual(custom_property.values_editable_by, "org_actors")
 
@@ -853,6 +913,10 @@ class Organization(Framework.TestCase):
     def testGetCodeSecurityConfig(self):
         config = self.org.get_code_security_config(id=17)
         self.assertEqual(config.id, 17)
+        self.assertEqual(config.dependabot_delegated_alert_dismissal, "disabled")
+        self.assertEqual(config.dependabot_reachability, "enabled")
+        self.assertEqual(config.secret_scanning_extended_metadata, "not_set")
+        self.assertEqual(config.secret_scanning_generic_secrets_push_protection, "enabled")
 
     def testSetDefaultCodeSecurityConfig(self):
         self.org.set_default_code_security_config(id=17, default_for_new_repos="all")

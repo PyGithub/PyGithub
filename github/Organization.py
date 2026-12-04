@@ -67,6 +67,9 @@
 # Copyright 2025 Enrico Minack <github@enrico.minack.dev>                      #
 # Copyright 2025 Pavel Abramov <31950564+uncleDecart@users.noreply.github.com> #
 # Copyright 2025 Zachary <6599715+interifter@users.noreply.github.com>         #
+# Copyright 2026 Enrico Minack <github@enrico.minack.dev>                      #
+# Copyright 2026 Jay Chawla <92621202+chawlajay9@users.noreply.github.com>     #
+# Copyright 2026 Krishna Chaitanya <krishnabkc15@gmail.com>                    #
 # Copyright 2026 Matt Davis <35502728+matt-davis27@users.noreply.github.com>   #
 #                                                                              #
 # This file is part of PyGithub.                                               #
@@ -93,8 +96,6 @@ import urllib.parse
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from typing_extensions import deprecated
-
 import github.CodeSecurityConfig
 import github.CodeSecurityConfigRepository
 import github.Copilot
@@ -102,6 +103,7 @@ import github.DefaultCodeSecurityConfig
 import github.Event
 import github.GithubObject
 import github.HookDelivery
+import github.Label
 import github.NamedUser
 import github.OrganizationCodeScanAlert
 import github.OrganizationCustomProperty
@@ -118,6 +120,7 @@ import github.SelfHostedActionsRunnerJitConfig
 import github.SelfHostedActionsRunnerToken
 import github.Team
 from github import Consts
+from github.compat import deprecated
 from github.GithubObject import (
     Attribute,
     CompletableGithubObject,
@@ -137,6 +140,7 @@ if TYPE_CHECKING:
     from github.DefaultCodeSecurityConfig import DefaultCodeSecurityConfig
     from github.Event import Event
     from github.Hook import Hook
+    from github.HookDelivery import HookDelivery, HookDeliverySummary
     from github.Installation import Installation
     from github.Issue import Issue
     from github.Label import Label
@@ -704,7 +708,8 @@ class Organization(CompletableGithubObject):
         include_all_branches: Opt[bool] = NotSet,
         private: Opt[bool] = NotSet,
     ) -> Repository:
-        """self.name
+        """
+        self.name
         :calls: `POST /repos/{template_owner}/{template_repo}/generate <https://docs.github.com/en/rest/reference/repos#create-a-repository-using-a-template>`_
         """
         assert isinstance(name, str), name
@@ -760,7 +765,7 @@ class Organization(CompletableGithubObject):
         headers, data = self._requester.requestJsonAndCheck("POST", f"{self.url}/hooks", input=post_parameters)
         return github.Hook.Hook(self._requester, headers, data, completed=True)
 
-    def create_project(self, name: str, body: Opt[str] = NotSet) -> github.Project.Project:
+    def create_project(self, name: str, body: Opt[str] = NotSet) -> Project:
         """
         :calls: `POST /orgs/{org}/projects <https://docs.github.com/en/rest/reference/projects#create-an-organization-project>`_
         """
@@ -804,7 +809,7 @@ class Organization(CompletableGithubObject):
         merge_commit_title: Opt[str] = NotSet,
         merge_commit_message: Opt[str] = NotSet,
         custom_properties: Opt[dict[str, Any]] = NotSet,
-    ) -> github.Repository.Repository:
+    ) -> Repository:
         """
         :calls: `POST /orgs/{org}/repos <https://docs.github.com/en/rest/reference/repos>`_
         """
@@ -883,9 +888,9 @@ class Organization(CompletableGithubObject):
         secret_name: str,
         unencrypted_value: str,
         visibility: str = "all",
-        selected_repositories: Opt[list[github.Repository.Repository]] = NotSet,
+        selected_repositories: Opt[list[Repository]] = NotSet,
         secret_type: str = "actions",
-    ) -> github.OrganizationSecret.OrganizationSecret:
+    ) -> OrganizationSecret:
         """
         :param secret_name: string name of the secret
         :param unencrypted_value: string plain text value of the secret
@@ -1024,8 +1029,8 @@ class Organization(CompletableGithubObject):
         variable_name: str,
         value: str,
         visibility: str = "all",
-        selected_repositories: github.GithubObject.Opt[list[github.Repository.Repository]] = NotSet,
-    ) -> github.OrganizationVariable.OrganizationVariable:
+        selected_repositories: Opt[list[Repository]] = NotSet,
+    ) -> OrganizationVariable:
         """
         :calls: `POST /orgs/{org}/actions/variables <https://docs.github.com/en/rest/actions/variables#create-an-organization-variable>`_
         :param variable_name: string
@@ -1054,6 +1059,8 @@ class Organization(CompletableGithubObject):
 
         self._requester.requestJsonAndCheck("POST", f"{self.url}/actions/variables", input=post_parameters)
 
+        quoted_variable_name = urllib.parse.quote(variable_name, safe="")
+        url = f"{self.url}/actions/variables/{quoted_variable_name}"
         return github.OrganizationVariable.OrganizationVariable(
             requester=self._requester,
             headers={},
@@ -1061,8 +1068,8 @@ class Organization(CompletableGithubObject):
                 "name": variable_name,
                 "visibility": visibility,
                 "value": value,
-                "selected_repositories_url": f"{self.url}/actions/variables/{urllib.parse.quote(variable_name)}/repositories",
-                "url": self.url,
+                "selected_repositories_url": f"{url}/repositories",
+                "url": url,
             },
             completed=False,
         )
@@ -1167,7 +1174,7 @@ class Organization(CompletableGithubObject):
         """
         return PaginatedList(github.Event.Event, self._requester, f"{self.url}/events", None)
 
-    def get_hook(self, id: int) -> github.Hook.Hook:
+    def get_hook(self, id: int) -> Hook:
         """
         :calls: `GET /orgs/{org}/hooks/{hook_id} <https://docs.github.com/en/rest/reference/orgs#webhooks>`_
         """
@@ -1181,7 +1188,7 @@ class Organization(CompletableGithubObject):
         """
         return PaginatedList(github.Hook.Hook, self._requester, f"{self.url}/hooks", None)
 
-    def get_hook_delivery(self, hook_id: int, delivery_id: int) -> github.HookDelivery.HookDelivery:
+    def get_hook_delivery(self, hook_id: int, delivery_id: int) -> HookDelivery:
         """
         :calls: `GET /orgs/{org}/hooks/{hook_id}/deliveries/{delivery_id} <https://docs.github.com/en/rest/reference/orgs#get-a-webhook-delivery-for-an-organization-webhook>`_
         :param hook_id: integer
@@ -1195,7 +1202,7 @@ class Organization(CompletableGithubObject):
         )
         return github.HookDelivery.HookDelivery(self._requester, headers, data)
 
-    def get_hook_deliveries(self, hook_id: int) -> PaginatedList[github.HookDelivery.HookDeliverySummary]:
+    def get_hook_deliveries(self, hook_id: int) -> PaginatedList[HookDeliverySummary]:
         """
         :calls: `GET /orgs/{org}/hooks/{hook_id}/deliveries <https://docs.github.com/en/rest/reference/orgs#list-deliveries-for-an-organization-webhook>`_
         :param hook_id: integer
@@ -1268,7 +1275,6 @@ class Organization(CompletableGithubObject):
         """
         :calls: `GET /orgs/{org}/projects <https://docs.github.com/en/rest/reference/projects#list-organization-projects>`_
         """
-
         url_parameters = NotSet.remove_unset_items({"state": state})
 
         return PaginatedList(
@@ -1339,7 +1345,10 @@ class Organization(CompletableGithubObject):
 
     def get_copilot(self) -> Copilot:
         """
-        :calls: Various Copilot-related endpoints for this organization :rtype: :class:`github.Copilot.Copilot`
+        Provides various Copilot-related endpoints for this organization.
+
+        :rtype: :class:`github.Copilot.Copilot`
+
         """
         return github.Copilot.Copilot(self._requester, self.login)
 
@@ -1403,7 +1412,14 @@ class Organization(CompletableGithubObject):
         """
         return PaginatedList(github.Team.Team, self._requester, f"{self.url}/teams", None)
 
+    @deprecated("Use get_invitations instead")
     def invitations(self) -> PaginatedList[OrganizationInvitation]:
+        """
+        :calls: `GET /orgs/{org}/invitations <https://docs.github.com/en/rest/reference/orgs#members>`_
+        """
+        return self.get_invitations()
+
+    def get_invitations(self) -> PaginatedList[OrganizationInvitation]:
         """
         :calls: `GET /orgs/{org}/invitations <https://docs.github.com/en/rest/reference/orgs#members>`_
         """
@@ -1413,6 +1429,17 @@ class Organization(CompletableGithubObject):
             f"{self.url}/invitations",
             None,
             headers={"Accept": Consts.mediaTypeOrganizationInvitationPreview},
+        )
+
+    def get_failed_invitations(self) -> PaginatedList[OrganizationInvitation]:
+        """
+        :calls: `GET /orgs/{org}/failed_invitations <https://docs.github.com/en/rest/orgs/members#list-failed-organization-invitations>`_
+        """
+        return PaginatedList(
+            github.NamedUser.OrganizationInvitation,
+            self._requester,
+            f"{self.url}/failed_invitations",
+            None,
         )
 
     def invite_user(
@@ -1453,8 +1480,13 @@ class Organization(CompletableGithubObject):
 
     def cancel_invitation(self, invitee: NamedUser) -> bool:
         """
-        :calls: `DELETE /orgs/{org}/invitations/{invitation_id} <https://docs.github.com/en/rest/reference/orgs#cancel-an-organization-invitation>`_
-        :param invitee: :class:`github.NamedUser.NamedUser`
+        Cancel a pending invitation returned by :meth:`get_invitations`.
+
+        GitHub requires the invitation's ID. A user returned by
+        :meth:`~github.MainClass.Github.get_user` has a different ID.
+
+        :calls: `DELETE /orgs/{org}/invitations/{invitation_id} <https://docs.github.com/en/rest/orgs/members#cancel-an-organization-invitation>`_
+        :param invitee: The :class:`~github.NamedUser.OrganizationInvitation` to cancel.
         :rtype: bool
         """
         assert isinstance(invitee, github.NamedUser.NamedUser), invitee
@@ -1565,7 +1597,6 @@ class Organization(CompletableGithubObject):
         :calls: `GET /orgs/{org}/installations <https://docs.github.com/en/rest/reference/orgs#list-app-installations-for-an-organization>`_
         :rtype: :class:`PaginatedList` of :class:`github.Installation.Installation`
         """
-
         return PaginatedList(
             github.Installation.Installation,
             self._requester,
@@ -1655,9 +1686,9 @@ class Organization(CompletableGithubObject):
         allowed_severities = ["critical", "high", "medium", "low", "warning", "note", "error"]
         assert is_optional(tool_name, str), tool_name
         assert is_optional(tool_guid, str), tool_guid
-        assert (
-            tool_name is NotSet or tool_guid is NotSet
-        ), "You can specify the tool by using either tool_guid or tool_name, but not both."
+        assert tool_name is NotSet or tool_guid is NotSet, (
+            "You can specify the tool by using either tool_guid or tool_name, but not both."
+        )
         assert is_optional(ref, str), ref
         assert is_optional(pr, int), pr
         assert sort in allowed_sorts + [NotSet], f"Sort can be one of {', '.join(allowed_sorts)}"
@@ -1725,9 +1756,9 @@ class Organization(CompletableGithubObject):
         # assert secret_type in allowed_secret_types + [NotSet], \
         # "Secret_type can be one of the tokens listed on \
         # https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns#supported-secrets"
-        assert resolution in allowed_resolutions + [
-            NotSet
-        ], f"Resolution can be one of {', '.join(allowed_resolutions)}"
+        assert resolution in allowed_resolutions + [NotSet], (
+            f"Resolution can be one of {', '.join(allowed_resolutions)}"
+        )
         assert sort in allowed_sorts + [NotSet], f"Sort can be one of {', '.join(allowed_sorts)}"
         assert direction in allowed_directions + [NotSet], f"Direction can be one of {', '.join(allowed_directions)}"
         assert validity in allowed_validities + [NotSet], f"Validity can be one of {', '.join(allowed_validities)}"
@@ -1810,7 +1841,6 @@ class Organization(CompletableGithubObject):
         :rtype: :class:`github.OrganizationCustomProperty.OrganizationCustomProperty`
         """
         assert isinstance(property, github.OrganizationCustomProperty.CustomProperty), property
-        assert property.values_editable_by is NotSet
 
         post_parameters = property.to_dict()
         property_name = post_parameters.pop("property_name")
@@ -2179,7 +2209,6 @@ class Organization(CompletableGithubObject):
         """
         :calls: `GET /orgs/{org}/actions/runners/{runner_id} <https://docs.github.com/en/rest/actions/self-hosted-runners#get-a-self-hosted-runner-for-an-organization>`_
         """
-
         headers, data = self._requester.requestJsonAndCheck(
             "GET",
             f"{self.url}/actions/runners/{runner_id}",
@@ -2190,7 +2219,6 @@ class Organization(CompletableGithubObject):
         """
         :calls: `DELETE /orgs/{org}/actions/runners/{runner_id} <https://docs.github.com/en/rest/actions/self-hosted-runners#delete-a-self-hosted-runner-from-an-organization>`_
         """
-
         headers, data = self._requester.requestJsonAndCheck(
             "DELETE",
             f"{self.url}/actions/runners/{runner_id}",

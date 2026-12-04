@@ -27,6 +27,7 @@
 # Copyright 2024 Jirka Borovec <6035284+Borda@users.noreply.github.com>        #
 # Copyright 2025 Aidan McNay <acm289@cornell.edu>                              #
 # Copyright 2025 Enrico Minack <github@enrico.minack.dev>                      #
+# Copyright 2026 Enrico Minack <github@enrico.minack.dev>                      #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -233,6 +234,7 @@ class IssueComment(CompletableGithubObject):
         """
         :calls: `POST /graphql <https://docs.github.com/en/graphql>`__ with a mutation to minimize comment
             <https://docs.github.com/en/graphql/reference/mutations#minimizecomment>
+        :graphql: `mutation minimizeComment <https://docs.github.com/en/graphql/reference/issues#mutation-minimizecomment>`_
         """
         assert isinstance(reason, str), reason
         variables = {
@@ -250,6 +252,7 @@ class IssueComment(CompletableGithubObject):
         """
         :calls: `POST /graphql <https://docs.github.com/en/graphql>`__ with a mutation to unminimize comment
             <https://docs.github.com/en/graphql/reference/mutations#unminimizecomment>
+        :graphql: `mutation unminimizeComment <https://docs.github.com/en/graphql/reference/issues#mutation-unminimizecomment>`_
         """
         variables = {
             "subjectId": self.node_id,

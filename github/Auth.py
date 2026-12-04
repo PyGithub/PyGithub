@@ -9,6 +9,7 @@
 # Copyright 2024 Jonathan Kliem <jonathan.kliem@gmail.com>                     #
 # Copyright 2025 Enrico Minack <github@enrico.minack.dev>                      #
 # Copyright 2025 Soubhik Kumar Mitra <59209034+x612skm@users.noreply.github.com>#
+# Copyright 2026 Hugo van Kemenade <1324225+hugovk@users.noreply.github.com>   #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -34,8 +35,9 @@ import abc
 import base64
 import time
 from abc import ABC
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
-from typing import TYPE_CHECKING, Callable, Union
+from typing import TYPE_CHECKING
 
 import jwt
 from requests import utils
@@ -47,8 +49,8 @@ from github.Requester import Requester, WithRequester
 if TYPE_CHECKING:
     from github.GithubIntegration import GithubIntegration
 
-PrivateKeyGenerator = Callable[[], Union[str, bytes]]
-DictSignFunction = Callable[[dict], Union[str, bytes]]
+PrivateKeyGenerator = Callable[[], str | bytes]
+DictSignFunction = Callable[[dict], str | bytes]
 
 # For App authentication, time remaining before token expiration to request a new one
 ACCESS_TOKEN_REFRESH_THRESHOLD_SECONDS = 20
@@ -207,6 +209,8 @@ class AppAuth(JWT):
     This class is used to authenticate as a GitHub App.
 
     https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app
+
+    :param app_id: The GitHub App's client ID (recommended) or numeric app ID, used as the JWT issuer.
 
     """
 

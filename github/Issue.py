@@ -40,6 +40,7 @@
 # Copyright 2024 Malik Shahzad Muzaffar <shahzad.malik.muzaffar@cern.ch>       #
 # Copyright 2025 Changyong Um <e7217@naver.com>                                #
 # Copyright 2025 Enrico Minack <github@enrico.minack.dev>                      #
+# Copyright 2026 James Geiger <james-geiger@users.noreply.github.com>          #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -66,8 +67,6 @@ import warnings
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from typing_extensions import deprecated
-
 import github.GithubApp
 import github.GithubObject
 import github.IssueComment
@@ -85,6 +84,7 @@ import github.Repository
 import github.SubIssueSummary
 import github.TimelineEvent
 from github import Consts
+from github.compat import deprecated
 from github.GithubObject import (
     Attribute,
     CompletableGithubObject,
@@ -500,6 +500,34 @@ class Issue(CompletableGithubObject):
         """
         headers, data = self._requester.requestJsonAndCheck("DELETE", f"{self.url}/lock")
 
+    def transfer(self, repository: Repository, create_labels_if_missing: Opt[bool] = NotSet) -> Issue:
+        """
+        Transfer this issue to another repository. The repository has to be `owned by the same user or organization <https://docs.github.com/en/issues/tracking-your-work-with-issues/administering-issues/transferring-an-issue-to-another-repository>`__.
+
+        This requires a User Personal Token (PAT) with Contents read and write permission for both repositories,
+        or an App Installation token with ``content: write`` permission for both repositories.
+
+        :calls: `POST /graphql <https://docs.github.com/en/graphql>`__ with a mutation to transfer the issue
+        :graphql: `mutation transferIssue <https://docs.github.com/en/graphql/reference/issues#mutation-transferissue>`_
+        :param repository: :class:`github.Repository.Repository` to transfer the issue to
+        :param create_labels_if_missing: bool, create the issue's labels in the target repository if they don't exist
+        :return: :class:`github.Issue.Issue`, the issue in the target repository
+        """
+        assert isinstance(repository, github.Repository.Repository), repository
+        assert is_optional(create_labels_if_missing, bool), create_labels_if_missing
+        variables = {
+            "issueId": self.node_id,
+            "repositoryId": repository.node_id,
+            "createLabelsIfMissing": create_labels_if_missing,
+        }
+        _, data = self._requester.graphql_named_mutation(
+            mutation_name="transferIssue",
+            mutation_input=NotSet.remove_unset_items(variables),
+            output_schema="issue { number }",
+        )
+        number = data["issue"]["number"]
+        return github.Issue.Issue(self._requester, url=f"{repository.url}/issues/{number}")
+
     def get_comment(self, id: int) -> IssueComment:
         """
         :calls: `GET /repos/{owner}/{repo}/issues/comments/{comment_id} <https://docs.github.com/en/rest/reference/issues#comments>`_
@@ -712,6 +740,53 @@ class Issue(CompletableGithubObject):
             None,
             headers={"Accept": Consts.issueTimelineEventsPreview},
         )
+
+    def get_blocked_by(self) -> PaginatedList[Issue]:
+        """
+        :calls: `GET /repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by <https://docs.github.com/en/rest/issues/issue-dependencies#list-dependencies-an-issue-is-blocked-by>`_
+        :rtype: :class:`github.PaginatedList.PaginatedList` of :class:`github.Issue.Issue`
+        """
+        return PaginatedList(
+            Issue,
+            self._requester,
+            f"{self.url}/dependencies/blocked_by",
+            None,
+            headers={"Accept": Consts.mediaType},
+        )
+
+    def get_blocking(self) -> PaginatedList[Issue]:
+        """
+        :calls: `GET /repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocking <https://docs.github.com/en/rest/issues/issue-dependencies#list-dependencies-an-issue-is-blocking>`_
+        :rtype: :class:`github.PaginatedList.PaginatedList` of :class:`github.Issue.Issue`
+        """
+        return PaginatedList(
+            Issue,
+            self._requester,
+            f"{self.url}/dependencies/blocking",
+            None,
+            headers={"Accept": Consts.mediaType},
+        )
+
+    def add_blocked_by(self, issue: Issue) -> None:
+        """
+        :calls: `POST /repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by <https://docs.github.com/en/rest/issues/issue-dependencies#list-dependencies-an-issue-is-blocked-by>`_
+        """
+        assert isinstance(issue, github.Issue.Issue)
+        post_parameters: dict[str, int] = {"issue_id": issue.id}
+        headers, data = self._requester.requestJsonAndCheck(
+            "POST", f"{self.url}/dependencies/blocked_by", input=post_parameters
+        )
+        self._useAttributes(data)
+        self._set_complete()
+
+    def remove_blocked_by(self, issue: Issue) -> None:
+        """
+        :calls: `DELETE /repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by/{issue_id} <https://docs.github.com/en/rest/issues/issue-dependencies#remove-dependency-an-issue-is-blocked-by>`_
+        """
+        assert isinstance(issue, github.Issue.Issue)
+        headers, data = self._requester.requestJsonAndCheck("DELETE", f"{self.url}/dependencies/blocked_by/{issue.id}")
+        self._useAttributes(data)
+        self._set_complete()
 
     def _useAttributes(self, attributes: dict[str, Any]) -> None:
         if "active_lock_reason" in attributes:  # pragma no branch

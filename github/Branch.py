@@ -59,6 +59,7 @@ import github.BranchProtection
 import github.Commit
 import github.RequiredPullRequestReviews
 import github.RequiredStatusChecks
+import github.Rule
 from github import Consts
 from github.GithubObject import (
     Attribute,
@@ -258,17 +259,17 @@ class Branch(NonCompletableGithubObject):
             if is_defined(dismiss_stale_reviews):
                 post_parameters["required_pull_request_reviews"]["dismiss_stale_reviews"] = dismiss_stale_reviews
             if is_defined(require_code_owner_reviews):
-                post_parameters["required_pull_request_reviews"][
-                    "require_code_owner_reviews"
-                ] = require_code_owner_reviews
+                post_parameters["required_pull_request_reviews"]["require_code_owner_reviews"] = (
+                    require_code_owner_reviews
+                )
             if is_defined(required_approving_review_count):
-                post_parameters["required_pull_request_reviews"][
-                    "required_approving_review_count"
-                ] = required_approving_review_count
+                post_parameters["required_pull_request_reviews"]["required_approving_review_count"] = (
+                    required_approving_review_count
+                )
             if is_defined(require_last_push_approval):
-                post_parameters["required_pull_request_reviews"][
-                    "require_last_push_approval"
-                ] = require_last_push_approval
+                post_parameters["required_pull_request_reviews"]["require_last_push_approval"] = (
+                    require_last_push_approval
+                )
 
             dismissal_restrictions = {}
             if is_defined(dismissal_users):
@@ -290,9 +291,9 @@ class Branch(NonCompletableGithubObject):
                 bypass_pull_request_allowances["apps"] = apps_bypass_pull_request_allowances
 
             if bypass_pull_request_allowances:
-                post_parameters["required_pull_request_reviews"][
-                    "bypass_pull_request_allowances"
-                ] = bypass_pull_request_allowances
+                post_parameters["required_pull_request_reviews"]["bypass_pull_request_allowances"] = (
+                    bypass_pull_request_allowances
+                )
         else:
             post_parameters["required_pull_request_reviews"] = None
         if (
@@ -642,6 +643,19 @@ class Branch(NonCompletableGithubObject):
         :calls: `DELETE /repos/{owner}/{repo}/branches/{branch}/protection/allow_deletions <https://docs.github.com/en/rest/reference/repos#branches>`_
         """
         headers, data = self._requester.requestJsonAndCheck("DELETE", f"{self.protection_url}/allow_deletions")
+
+    def get_rules(self) -> PaginatedList[github.Rule.Rule]:
+        """
+        :calls: `GET /repos/{owner}/{repo}/rules/branches/{branch} <https://docs.github.com/en/rest/repos/rules#get-rules-for-a-branch>`_
+        :rtype: :class:`PaginatedList` of :class:`github.Rule.Rule`
+        """
+        repo_url = "TBD"
+        return PaginatedList(
+            github.Rule.Rule,
+            self._requester,
+            f"{repo_url}/rules/branches/{self._name.value}",
+            None,
+        )
 
     def _useAttributes(self, attributes: dict[str, Any]) -> None:
         if "_links" in attributes:  # pragma no branch

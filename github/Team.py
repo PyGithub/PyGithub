@@ -44,6 +44,7 @@
 # Copyright 2025 Christoph Reiter <reiter.christoph@gmail.com>                 #
 # Copyright 2025 Enrico Minack <github@enrico.minack.dev>                      #
 # Copyright 2025 Oscar van Leusen <oscarvanleusen@gmail.com>                   #
+# Copyright 2026 Enrico Minack <github@enrico.minack.dev>                      #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -69,8 +70,6 @@ import urllib.parse
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from typing_extensions import deprecated
-
 import github.NamedUser
 import github.Organization
 import github.PaginatedList
@@ -78,6 +77,7 @@ import github.Permissions
 import github.Repository
 import github.TeamDiscussion
 from github import Consts
+from github.compat import deprecated
 from github.GithubException import UnknownObjectException
 from github.GithubObject import Attribute, CompletableGithubObject, NotSet, Opt, method_returns
 
@@ -109,6 +109,7 @@ class Team(CompletableGithubObject):
     """
 
     def _initAttributes(self) -> None:
+        self._access_source: Attribute[str] = NotSet
         self._created_at: Attribute[datetime] = NotSet
         self._description: Attribute[str] = NotSet
         self._enterprise_id: Attribute[int] = NotSet
@@ -125,7 +126,7 @@ class Team(CompletableGithubObject):
         self._organization: Attribute[Organization] = NotSet
         self._organization_id: Attribute[int] = NotSet
         self._organization_selection_type: Attribute[str] = NotSet
-        self._parent: Attribute[github.Team.Team] = NotSet
+        self._parent: Attribute[Team] = NotSet
         self._permission: Attribute[str] = NotSet
         self._permissions: Attribute[Permissions] = NotSet
         self._privacy: Attribute[str] = NotSet
@@ -143,6 +144,11 @@ class Team(CompletableGithubObject):
     @property
     def _identity(self) -> int:
         return self.id
+
+    @property
+    def access_source(self) -> str:
+        self._completeIfNotSet(self._access_source)
+        return self._access_source.value
 
     @property
     def created_at(self) -> datetime:
@@ -526,6 +532,8 @@ class Team(CompletableGithubObject):
         )
 
     def _useAttributes(self, attributes: dict[str, Any]) -> None:
+        if "access_source" in attributes:  # pragma no branch
+            self._access_source = self._makeStringAttribute(attributes["access_source"])
         if "created_at" in attributes:  # pragma no branch
             self._created_at = self._makeDatetimeAttribute(attributes["created_at"])
         if "description" in attributes:  # pragma no branch
