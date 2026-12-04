@@ -68,7 +68,8 @@ class Hook(CompletableGithubObject):
     This class represents Hooks.
 
     The reference can be found here
-    https://docs.github.com/en/rest/reference/repos#webhooks
+    https://docs.github.com/en/rest/orgs/webhooks
+    https://docs.github.com/en/rest/repos/webhooks
 
     The OpenAPI schema can be found at
 
@@ -162,8 +163,8 @@ class Hook(CompletableGithubObject):
 
     def delete(self) -> None:
         """
-        :calls: `DELETE /orgs/{org}/hooks/{hook_id} <https://docs.github.com/en/rest/reference/orgs#webhooks>`_
-        :calls: `DELETE /repos/{owner}/{repo}/hooks/{hook_id} <https://docs.github.com/en/rest/reference/repos#webhooks>`_
+        :calls: `DELETE /orgs/{org}/hooks/{hook_id} <https://docs.github.com/en/rest/orgs/webhooks#delete-an-organization-webhook>`_
+        :calls: `DELETE /repos/{owner}/{repo}/hooks/{hook_id} <https://docs.github.com/en/rest/repos/webhooks#delete-a-repository-webhook>`_
         """
         headers, data = self._requester.requestJsonAndCheck("DELETE", self.url)
 
@@ -179,8 +180,8 @@ class Hook(CompletableGithubObject):
         """
         The name argument is deprecated for repository hooks.
 
-        :calls: `PATCH /orgs/{org}/hooks/{hook_id} <https://docs.github.com/en/rest/reference/orgs#webhooks>`_
-        :calls: `PATCH /repos/{owner}/{repo}/hooks/{hook_id} <https://docs.github.com/en/rest/reference/repos#webhooks>`_
+        :calls: `PATCH /orgs/{org}/hooks/{hook_id} <https://docs.github.com/en/rest/orgs/webhooks#update-an-organization-webhook>`_
+        :calls: `PATCH /repos/{owner}/{repo}/hooks/{hook_id} <https://docs.github.com/en/rest/repos/webhooks#update-a-repository-webhook>`_
         """
         assert is_optional(name, str), name
         assert is_optional(config, dict), config
@@ -208,15 +209,14 @@ class Hook(CompletableGithubObject):
 
     def test(self) -> None:
         """
-        :calls: `POST /orgs/{org}/hooks/{hook_id}/tests <https://docs.github.com/en/rest/reference/orgs#webhooks>`_
-        :calls: `POST /repos/{owner}/{repo}/hooks/{hook_id}/tests <https://docs.github.com/en/rest/reference/repos#webhooks>`_
+        :calls: `POST /repos/{owner}/{repo}/hooks/{hook_id}/tests <https://docs.github.com/en/rest/repos/webhooks#test-the-push-repository-webhook>`_
         """
         headers, data = self._requester.requestJsonAndCheck("POST", f"{self.url}/tests")
 
     def ping(self) -> None:
         """
-        :calls: `POST /orgs/{org}/hooks/{hook_id}/pings <https://docs.github.com/en/rest/reference/orgs#webhooks>`_
-        :calls: `POST /repos/{owner}/{repo}/hooks/{hook_id}/pings <https://docs.github.com/en/rest/reference/repos#webhooks>`_
+        :calls: `POST /orgs/{org}/hooks/{hook_id}/pings <https://docs.github.com/en/rest/orgs/webhooks#ping-an-organization-webhook>`_
+        :calls: `POST /repos/{owner}/{repo}/hooks/{hook_id}/pings <https://docs.github.com/en/rest/repos/webhooks#ping-a-repository-webhook>`_
         """
         headers, data = self._requester.requestJsonAndCheck("POST", f"{self.url}/pings")
 
