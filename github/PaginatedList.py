@@ -407,7 +407,7 @@ class PaginatedList(PaginatedListBase[T]):
         headers, data = self.__requester.requestJsonAndCheck(
             "GET",
             self.__firstUrl,  # type: ignore[arg-type]
-            parameters=self.__nextParams,
+            parameters=self.__firstParams,
             headers=self.__headers,
         )
         links = self.__parseLinkHeader(headers)
