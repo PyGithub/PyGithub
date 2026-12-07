@@ -108,6 +108,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date, datetime, timezone
 from unittest import mock
 
@@ -427,9 +428,17 @@ class Repository(Framework.TestCase):
         )
 
     def testCreateLabelWithoutColor(self):
-        with mock.patch.object(self.repo.requester, "requestJsonAndCheck", return_value=({}, {})) as request:
-            self.repo.create_label("triage", description="Needs review")
-        self.assertEqual(request.call_args.kwargs["input"], {"name": "triage", "description": "Needs review"})
+        name = "pygithub-test-create-label-without-color"
+        description = "Needs review"
+        with github.Github(auth=self.oauth_token, lazy=True) as client, self.captureRequests() as requests:
+            repo = client.get_repo("akoroderdeniteenfeld-sudo/PyGithub")
+            label = repo.create_label(name, description=description)
+
+        self.assertEqual(label.name, name)
+        self.assertEqual(label.description, description)
+        self.assertRegex(label.color, r"^[0-9a-f]{6}$")
+        assert len(requests) == 1
+        self.assertEqual(json.loads(requests[0].input), {"name": name, "description": description})
 
     def testGetLabel(self):
         label = self.repo.get_label("Label with silly name % * + created by PyGithub")
