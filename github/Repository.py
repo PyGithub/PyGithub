@@ -2701,7 +2701,7 @@ class Repository(CompletableGithubObject):
 
     def get_top_referrers(self) -> None | list[Referrer]:
         """
-        :calls: `GET /repos/{owner}/{repo}/traffic/popular/referrers <https://docs.github.com/en/rest/reference/repos#traffic>`_
+        :calls: `GET /repos/{owner}/{repo}/traffic/popular/referrers <https://docs.github.com/en/rest/metrics/traffic>`_
         """
         headers, data = self._requester.requestJsonAndCheck("GET", f"{self.url}/traffic/popular/referrers")
         if isinstance(data, list):
@@ -2709,7 +2709,7 @@ class Repository(CompletableGithubObject):
 
     def get_top_paths(self) -> None | list[Path]:
         """
-        :calls: `GET /repos/{owner}/{repo}/traffic/popular/paths <https://docs.github.com/en/rest/reference/repos#traffic>`_
+        :calls: `GET /repos/{owner}/{repo}/traffic/popular/paths <https://docs.github.com/en/rest/metrics/traffic>`_
         :rtype: :class:`list` of :class:`github.Path.Path`
         """
         headers, data = self._requester.requestJsonAndCheck("GET", f"{self.url}/traffic/popular/paths")
@@ -2718,7 +2718,7 @@ class Repository(CompletableGithubObject):
 
     def get_views_traffic(self, per: Opt[str] = NotSet) -> View | None:
         """
-        :calls: `GET /repos/{owner}/{repo}/traffic/views <https://docs.github.com/en/rest/reference/repos#traffic>`_
+        :calls: `GET /repos/{owner}/{repo}/traffic/views <https://docs.github.com/en/rest/metrics/traffic>`_
         :param per: string, must be one of day or week, day by default
         :rtype: None or list of :class:`github.View.View`
         """
@@ -2733,7 +2733,7 @@ class Repository(CompletableGithubObject):
 
     def get_clones_traffic(self, per: Opt[str] = NotSet) -> Clones | None:
         """
-        :calls: `GET /repos/{owner}/{repo}/traffic/clones <https://docs.github.com/en/rest/reference/repos#traffic>`_
+        :calls: `GET /repos/{owner}/{repo}/traffic/clones <https://docs.github.com/en/rest/metrics/traffic>`_
         :param per: string, must be one of day or week, day by default
         :rtype: None or list of :class:`github.Clones.Clones`
         """
