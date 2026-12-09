@@ -184,7 +184,7 @@ diff --unified --recursive --new-file before/openapi.index after/openapi.index
 +        "InteractionLimit",
          "Items",
          "Reaction",
-         "SecretScanAlertInstance"
+         "RepositoryRule",
 @@ -███,██ +███,██ @@
        "/components/schemas/full-repository": [
          "Repository"
