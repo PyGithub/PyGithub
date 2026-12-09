@@ -22,7 +22,9 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import functools
+import importlib.util
 import inspect
+import json
 import os
 import traceback
 import unittest
@@ -37,7 +39,7 @@ import vcr
 import vcr.cassette
 import vcr.stubs
 from niquests import Session
-from vcr.matchers import requests_match
+from vcr.matchers import read_body, requests_match
 
 import githubasyncio.Auth
 import githubasyncio.GithubObject
@@ -66,6 +68,16 @@ m1Iq8LMJGYl/LkDJA10CQBV1C+Xu3ukknr7C4A/4lDCa6Xb27cr1HanY7i89A+Ab
 eatdM6f/XVqWp8uPT9RggUV9TjppJobYGT2WrWJMkYw=
 -----END RSA PRIVATE KEY-----
 """
+
+# Signing JWTs with a private key requires the optional dependency PyJWT (PyGithub-asyncio[jwt])
+jwt_available = importlib.util.find_spec("jwt") is not None
+requires_jwt = unittest.skipUnless(jwt_available, "requires PyJWT, install PyGithub-asyncio[jwt]")
+requires_no_jwt = unittest.skipIf(jwt_available, "tests behaviour without PyJWT")
+
+# Creating or updating secrets requires optional dependency PyNaCl via encryption support (PyGithub-asyncio[encryption])
+nacl_available = importlib.util.find_spec("nacl") is not None
+requires_nacl = unittest.skipUnless(nacl_available, "requires PyNaCl, install PyGithub-asyncio[encryption]")
+requires_no_nacl = unittest.skipIf(nacl_available, "tests behaviour without PyNaCl")
 
 
 @dataclass
@@ -139,13 +151,72 @@ class OrderedVCR(vcr.VCR):
         return OrderedCassette.use_arg_getter(args_getter)
 
 
+def request_body(request, recorded):
+    actual_body = read_body(request) or b""
+    recorded_body = read_body(recorded) or b""
+    try:
+        # Normalize key order and whitespace, but keep types distinct (true != 1 != 1.0),
+        # which comparing the decoded values with == would not.
+        actual_value = json.dumps(json.loads(actual_body), sort_keys=True)
+        recorded_value = json.dumps(json.loads(recorded_body), sort_keys=True)
+    except ValueError:
+        # The replay format stores non-JSON bodies on a single line.
+        actual_value = VcrSerializer._body_to_input_line(actual_body)
+        recorded_value = VcrSerializer._body_to_input_line(recorded_body)
+    assert actual_value == recorded_value, f"Request body differs: {actual_value!r} != {recorded_value!r}"
+
+
+# Headers as PyGithub sends them: without those added by niquests, see VcrSerializer.TRANSPORT_HEADERS.
+def _comparable_headers(headers):
+    result = {}
+    for name, value in headers.items():
+        name = name.lower()
+        value = value[0] if isinstance(value, (list, tuple)) else value
+        value = value.decode("latin-1") if isinstance(value, bytes) else str(value)
+        if VcrSerializer.isTransportHeader(name, value):
+            continue
+        result[name] = value
+    if "authorization" in result:
+        # mask credentials the same way the replay data does
+        masked = {"Authorization": result["authorization"]}
+        VcrSerializer.fixAuthorizationHeader(masked)
+        result["authorization"] = masked["Authorization"]
+    return result
+
+
+def request_headers(request, recorded):
+    actual_headers = _comparable_headers(request.headers)
+    recorded_headers = _comparable_headers(recorded.headers)
+    # niquests adds Content-Length to every request with a body, which older replay data does not
+    # contain; PyGithub sets it itself for uploads, so compare it whenever it is recorded
+    if "content-length" not in recorded_headers:
+        actual_headers.pop("content-length", None)
+    # dicts compare regardless of header order
+    if actual_headers != recorded_headers:
+        differing = {
+            name: (actual_headers.get(name), recorded_headers.get(name))
+            for name in sorted(actual_headers.keys() | recorded_headers.keys())
+            if actual_headers.get(name) != recorded_headers.get(name)
+        }
+        raise AssertionError(
+            f"Request headers differ: {dict(sorted(actual_headers.items()))!r} != "
+            f"{dict(sorted(recorded_headers.items()))!r}, (sent, recorded): {differing!r}"
+        )
+
+
 # A single VCR instance, shared across all tests: it patches http.client/urllib3 generically
 # enough that it transparently intercepts niquests traffic (see
 # https://niquests.readthedocs.io/en/latest/community/extensions.html), unlike "responses", which
 # required fooling it into believing niquests IS requests via sys.modules aliasing.
 # OrderedVCR additionally enforces that requests are replayed in exactly the order they were
 # recorded (see OrderedCassette above).
-_vcr = OrderedVCR(serializer="pygithub-replaydata", record_mode="none")
+_vcr = OrderedVCR(
+    serializer="pygithub-replaydata",
+    record_mode="none",
+    match_on=("method", "scheme", "host", "port", "path", "query", "request_headers", "request_body"),
+)
+_vcr.register_matcher("request_headers", request_headers)
+_vcr.register_matcher("request_body", request_body)
 _vcr.register_serializer("pygithub-replaydata", VcrSerializer)
 _vcr.register_persister(VcrSerializer.Utf8FilesystemPersister)
 
@@ -278,9 +349,12 @@ class BasicTestCase(unittest.TestCase):
         super().setUp()
         self.__customFilename: str | None = None
         self.__cassettePath: str | None = None
+        self.__loadedCassettePaths: set[str] = set()
         self.__cassetteCm = None
         self.__cassette = None
         self.__capturedRequests: list[RequestResponse] | None = None
+        self.__previousInteractions: list[tuple[Any, Any]] = []
+        self.__noRecord = False
         BasicTestCase.__activeInstance = self
 
         githubasyncio.Requester.Requester.injectConnectionClasses(
@@ -335,9 +409,32 @@ class BasicTestCase(unittest.TestCase):
 
     def tearDown(self):
         super().tearDown()
-        self.__closeCassetteIfNeeded(silent=self.thisTestFailed)
+        failed = self.thisTestFailed
+        self.__closeCassetteIfNeeded(silent=failed)
         githubasyncio.Requester.Requester.resetConnectionClasses()
         BasicTestCase.__activeInstance = None
+        if not self.recordMode and not failed:
+            self.__assertOwnReplayDataLoaded()
+
+    def __assertOwnReplayDataLoaded(self) -> None:
+        """
+        Replay data that the test (or its setUp) would load, but does not, because it sends no request.
+
+        Replay data that no test can load at all is detected statically by tests/ReplayDataFiles.py.
+        """
+        methods = [self._testMethodName]
+        # only a setUp defined by a test class (not the one of this framework) can load <Class>.setUp.txt
+        if any(
+            "setUp" in vars(cls)
+            for cls in type(self).__mro__
+            if issubclass(cls, BasicTestCase) and cls.__module__ != __name__
+        ):
+            methods.append("setUp")
+        for method in methods:
+            fileName = f"{self.__class__.__name__}.{method}.txt"
+            path = os.path.join(self.replayDataFolder, fileName)
+            if os.path.exists(path) and path not in self.__loadedCassettePaths:
+                self.fail(f"Replay data {fileName} is not used by {method}, remove it")
 
     @staticmethod
     def _unwrapProxy(obj):
@@ -388,6 +485,24 @@ class BasicTestCase(unittest.TestCase):
         finally:
             self.__capturedRequests = previous
 
+    @contextlib.contextmanager
+    def noRecord(self) -> Generator[None]:
+        """
+        While recording (``--record``), serve the requests made inside this block from the replay data
+        that was recorded before, instead of calling the Github API. The replayed interactions are written
+        to the new replay data like any other interaction.
+
+        Use this for requests that cannot be recorded again, for instance because they depend on a repository
+        that no longer exists, or because they change something (like adding a comment).
+        Outside of recording mode, this does nothing: requests are replayed as usual.
+        """
+        previous = self.__noRecord
+        self.__noRecord = True
+        try:
+            yield
+        finally:
+            self.__noRecord = previous
+
     @classmethod
     def ensureCassette(cls) -> None:
         """
@@ -418,17 +533,20 @@ class BasicTestCase(unittest.TestCase):
         self.__closeCassetteIfNeeded()
         self.__cassettePath = path
         if path is None:
+            self.__previousInteractions = []
             return
+        self.__loadedCassettePaths.add(path)
         record_mode = "all" if self.recordMode else "none"
-        if self.recordMode and os.path.exists(path):
-            # vcrpy's "all" record mode never plays back existing interactions, but it still
-            # loads them from disk and keeps them in Cassette.data -- so without this, recording
-            # over an existing replay file would append the freshly recorded interactions after
-            # the stale ones instead of replacing them.
-            os.remove(path)
-        cassetteCm = _vcr.use_cassette(path, record_mode=record_mode)
+        # vcrpy's "all" record mode never plays back existing interactions, but it still loads them
+        # from disk. drop_unused_requests makes it write only the interactions of this run, instead
+        # of keeping the stale ones.
+        cassetteCm = _vcr.use_cassette(path, record_mode=record_mode, drop_unused_requests=self.recordMode)
         self.__cassette = cassetteCm.__enter__()
         self.__cassetteCm = cassetteCm
+        # the interactions loaded from disk, which noRecord() serves while recording
+        self.__previousInteractions = (
+            list(zip(self.__cassette.requests, self.__cassette.responses)) if self.recordMode else []
+        )
         # wired unconditionally (not just while captureRequests() is active) and exactly once per
         # cassette: __recordInteraction() itself checks __capturedRequests, so this single wiring
         # transparently reflects whatever captureRequests() call is active by the time each
@@ -461,7 +579,37 @@ class BasicTestCase(unittest.TestCase):
             originalAppend(request, response)
             self.__recordInteraction(request, response)
 
-        cassette.play_response = play_response
+        originalCanPlay = cassette.can_play_response_for
+
+        def previous_index(request) -> int | None:
+            request = cassette._before_record_request(request)
+            for index, (stored, _) in enumerate(self.__previousInteractions):
+                if requests_match(request, stored, cassette._match_on):
+                    return index
+            return None
+
+        def can_play_response_for(request) -> bool:
+            if self.recordMode and self.__noRecord:  # pragma no cover (only used when recording)
+                if previous_index(request) is None:
+                    raise AssertionError(
+                        f"noRecord() has been used, but the existing replay data has no response for "
+                        f"{request.method} {request.uri}. Adjust the request to match the existing data, "
+                        f"or remove noRecord() to record new data."
+                    )
+                return True
+            return originalCanPlay(request)
+
+        def play_response_noRecord(request):
+            if self.recordMode and self.__noRecord:  # pragma no cover (only used when recording)
+                index = previous_index(request)
+                _, response = self.__previousInteractions.pop(index)
+                # keep the interaction in the new replay data
+                append(request, response)
+                return response
+            return play_response(request)
+
+        cassette.play_response = play_response_noRecord
+        cassette.can_play_response_for = can_play_response_for
         cassette.append = append
 
     def __recordInteraction(self, request, response) -> None:
