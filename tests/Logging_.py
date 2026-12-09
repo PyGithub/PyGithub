@@ -37,6 +37,7 @@
 #                                                                              #
 ################################################################################
 
+import os
 import subprocess
 import sys
 import textwrap
@@ -53,7 +54,13 @@ class LoggingConfiguration(unittest.TestCase):
     def assertLogOutput(self, code, expected):
         # Import in a fresh interpreter so the test runner's logging setup and
         # previously imported github modules cannot affect the result.
-        result = subprocess.run([sys.executable, "-c", textwrap.dedent(code)], capture_output=True, text=True)
+        # The fresh interpreter does not inherit the test runner's sys.path, so point it at the
+        # project root (parent of tests/), where the test runner imports the package under test
+        # from, rather than some installed copy (or none at all).
+        package_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        env = dict(os.environ)
+        env["PYTHONPATH"] = os.pathsep.join(filter(None, [package_root, env.get("PYTHONPATH")]))
+        result = subprocess.run([sys.executable, "-c", textwrap.dedent(code)], capture_output=True, text=True, env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, "")
         self.assertEqual(result.stderr, expected)
