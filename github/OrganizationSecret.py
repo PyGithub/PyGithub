@@ -109,7 +109,10 @@ class OrganizationSecret(Secret):
         assert isinstance(value, str), value
         assert isinstance(visibility, str), visibility
         assert is_optional_list(selected_repositories, github.Repository.Repository), selected_repositories
-        assert secret_type in ["actions", "dependabot"], "secret_type should be actions or dependabot"
+        assert secret_type in [
+            "actions",
+            "dependabot",
+        ], "secret_type should be actions or dependabot"
 
         public_key = self.get_public_key(secret_type=secret_type)
         encrypted_value = public_key.encrypt(value)
@@ -141,7 +144,10 @@ class OrganizationSecret(Secret):
         :param secret_type: string options actions or dependabot
         :rtype: :class:`github.PublicKey.PublicKey`
         """
-        assert secret_type in ["actions", "dependabot"], "secret_type should be actions or dependabot"
+        assert secret_type in [
+            "actions",
+            "dependabot",
+        ], "secret_type should be actions or dependabot"
         # self.url is .../orgs/{org}/{secret_type}/secrets/{secret_name}
         base_url = self.url.rsplit("/secrets/", 1)[0]
         headers, data = self._requester.requestJsonAndCheck("GET", f"{base_url}/secrets/public-key")
@@ -149,24 +155,40 @@ class OrganizationSecret(Secret):
 
     def add_repo(self, repo: Repository) -> bool:
         """
-        :calls: `PUT /orgs/{org}/actions/secrets/{secret_name} <https://docs.github.com/en/rest/actions/secrets#add-selected-repository-to-an-organization-secret>`_
+        :calls: `PUT /orgs/{org}/actions/secrets/{secret_name}/repositories/{repository_id} <https://docs.github.com/en/rest/actions/secrets#add-selected-repository-to-an-organization-secret>`_
         :param repo: github.Repository.Repository
         :rtype: bool
         """
         if self.visibility != "selected":
             return False
-        self._requester.requestJsonAndCheck("PUT", f"{self._selected_repositories_url.value}/{repo.id}")
+        self._requester.requestJsonAndCheck("PUT", f"{self.selected_repositories_url}/{repo.id}")
         return True
 
     def remove_repo(self, repo: Repository) -> bool:
         """
-        :calls: `DELETE /orgs/{org}/actions/secrets/{secret_name} <https://docs.github.com/en/rest/actions/secrets#add-selected-repository-to-an-organization-secret>`_
+        :calls: `DELETE /orgs/{org}/actions/secrets/{secret_name}/repositories/{repository_id} <https://docs.github.com/en/rest/actions/secrets#remove-selected-repository-from-an-organization-secret>`_
         :param repo: github.Repository.Repository
         :rtype: bool
         """
         if self.visibility != "selected":
             return False
-        self._requester.requestJsonAndCheck("DELETE", f"{self._selected_repositories_url.value}/{repo.id}")
+        self._requester.requestJsonAndCheck("DELETE", f"{self.selected_repositories_url}/{repo.id}")
+        return True
+
+    def set_repos(self, repos: list[Repository]) -> bool:
+        """
+        :calls: `PUT /orgs/{org}/actions/secrets/{secret_name}/repositories <https://docs.github.com/en/rest/actions/secrets#set-selected-repositories-for-an-organization-secret>`_
+        :calls: `PUT /orgs/{org}/dependabot/secrets/{secret_name}/repositories <https://docs.github.com/en/rest/dependabot/secrets#set-selected-repositories-for-an-organization-secret>`_
+        :param repos: list of :class:`github.Repository.Repository`
+        :rtype: bool
+        """
+        assert isinstance(repos, list) and all(
+            isinstance(element, github.Repository.Repository) for element in repos
+        ), repos
+        if self.visibility != "selected":
+            return False
+        put_parameters = {"selected_repository_ids": [repo.id for repo in repos]}
+        self._requester.requestJsonAndCheck("PUT", self.selected_repositories_url, input=put_parameters)
         return True
 
     def _useAttributes(self, attributes: dict[str, Any]) -> None:
