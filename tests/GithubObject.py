@@ -921,6 +921,8 @@ class CompletableGithubObjectWithPaginatedProperty(Framework.TestCase):
 
 
 class TestingClass(gho.NonCompletableGithubObject):
+    __test__ = False
+
     def _initAttributes(self) -> None:
         pass
 
