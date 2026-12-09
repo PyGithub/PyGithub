@@ -19,21 +19,25 @@ jobs:
 
   test:
     runs-on: ${{ matrix.os }}
-    name: test (Python ${{ matrix.python-version }} on ${{ matrix.label }})
+    name: test (${{ matrix.request-lib }} and Python ${{ matrix.python-version }} on ${{ matrix.label }})
     strategy:
       fail-fast: false
       matrix:
-        # keep in sync with tox.ini [gh-actions] section / [gh-actions:env] sections
+        # keep in sync with tox.ini [gh-actions] / [gh-actions:env] sections
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
+        request-lib: ["requests", "niquests"]
         extras: ["none"]
         os: ["ubuntu-latest"]
         label: ["Ubuntu"]
         include:
-          - {python-version: "3.10", extras: "none", os: "windows-latest", label: "Windows"}
-          - {python-version: "3.10", extras: "none", os: "macos-latest", label: "macOS"}
-          - {python-version: "3.15", extras: "jwt", os: "ubuntu-latest", label: "Ubuntu with jwt"}
-          - {python-version: "3.15", extras: "encryption", os: "ubuntu-latest", label: "Ubuntu with encryption"}
-          - {python-version: "3.15", extras: "encryption_jwt", os: "ubuntu-latest", label: "Ubuntu with encryption + jwt"}
+          # request-lib: "requests" only needed for nice label, it is the default dependency, no extras added
+          - {python-version: "3.10", request-lib: "requests", extras: "none", os: "windows-latest", label: "Windows"}
+          - {python-version: "3.10", request-lib: "niquests", extras: "none", os: "windows-latest", label: "Windows"}
+          - {python-version: "3.10", request-lib: "requests", extras: "none", os: "macos-latest", label: "macOS"}
+          - {python-version: "3.10", request-lib: "niquests", extras: "none", os: "macos-latest", label: "macOS"}
+          - {python-version: "3.15", request-lib: "requests", extras: "jwt", os: "ubuntu-latest", label: "Ubuntu with jwt"}
+          - {python-version: "3.15", request-lib: "requests", extras: "encryption", os: "ubuntu-latest", label: "Ubuntu with encryption"}
+          - {python-version: "3.15", request-lib: "requests", extras: "encryption_jwt", os: "ubuntu-latest", label: "Ubuntu with encryption + jwt"}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Set up Python
@@ -47,22 +51,29 @@ jobs:
           # tox 4.67.14 breaks tox-gh-actions: https://github.com/ymyzk/tox-gh-actions/issues/243
           pip install "tox<4.67.14" tox-gh-actions
       - name: Run tests
+        run: tox
         env:
           EXTRAS: ${{ matrix.extras }}
-        run: tox
+          REQUEST_LIB: ${{ matrix.request-lib }}
       - name: Upload Test Results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
         with:
-          name: Test Results (Python ${{ matrix.python-version }} on ${{ matrix.label }})
+          name: Test Results (${{ matrix.request-lib }} and Python ${{ matrix.python-version }} on ${{ matrix.label }})
           path: pytest.xml
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f  # v7.0.0
 
   test-build:
     # tests the wheel built by the build job, not the sources of the repository
-    name: "Test built package"
+    name: "Test built package with ${{ matrix.label }}"
     needs: [build]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {label: "requests", extras: ""}
+          - {label: "niquests", extras: "niquests"}
     runs-on: ubuntu-latest
     steps:
       - name: Download package
@@ -77,8 +88,11 @@ jobs:
       - name: Install package
         shell: bash
         run: |
+          whls=(dist/*.whl)
+          whl="${whls[0]}"
+          extras=${{ matrix.extras }}
           python -m pip install --upgrade pip
-          pip install dist/*.whl
+          pip install "$whl${extras:+[$extras]}"
       - name: Extract tests
         shell: bash
         run: |
@@ -96,13 +110,13 @@ jobs:
           # make sure we test the installed package
           python -c "import github; print(github.__file__); assert 'site-packages' in github.__file__"
           # tests/Documentation.py tests the doc/ sources, which are not part of the package
-          pytest -o python_files="tests/*.py" --ignore tests/Documentation.py --junit-xml ../pytest.xml tests
+          pytest -o python_files="tests/*.py" --ignore tests/Documentation.py --junit-xml ../pytest-${{ matrix.label }}.xml tests
       - name: Upload Test Results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
         with:
-          name: Test Results (built package)
-          path: pytest.xml
+          name: Test Results (built package with ${{ matrix.label }})
+          path: pytest-${{ matrix.label }}.xml
 
   test_success:
     # this aggregates success state of all jobs listed in `needs`

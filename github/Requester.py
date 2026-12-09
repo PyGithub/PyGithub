@@ -98,20 +98,17 @@ import time
 import urllib
 import urllib.parse
 from collections import deque
-from collections.abc import Callable, ItemsView, Iterator
+from collections.abc import Callable, Iterator
 from datetime import datetime, timezone
 from io import IOBase
 from typing import TYPE_CHECKING, Any, BinaryIO, Generic, TypeVar
-
-import requests
-import requests.adapters
-from urllib3 import Retry
 
 import github.Consts as Consts
 import github.GithubException
 import github.GithubException as GithubException
 import github.RateLimitOverview
 from github.GithubObject import NotSet, Opt, as_rest_api_attributes, is_defined, is_undefined, rate_limit_from_headers
+from github.requestlib import PreparedRequest, Response, Retry, Session, adapters
 
 if TYPE_CHECKING:
     from .AppAuthentication import AppAuthentication
@@ -129,19 +126,19 @@ ACCESS_TOKEN_REFRESH_THRESHOLD_SECONDS = 20
 
 class RequestsResponse:
     # mimic the httplib response object
-    def __init__(self, r: requests.Response):
+    def __init__(self, r: Response):
         self.status = r.status_code
         self.headers = r.headers
         self.response = r
 
-    def getheaders(self) -> ItemsView[str, str]:
+    def getheaders(self) -> Iterator[tuple[str, str]]:
         return self.headers.items()
 
     def read(self) -> str:
         return self.response.text or ""
 
-    def iter_content(self, chunk_size: int | None = 1) -> Iterator:
-        return self.response.iter_content(chunk_size=chunk_size)
+    def iter_content(self, chunk_size: int | None = -1) -> Iterator:
+        return self.response.iter_content(chunk_size=chunk_size or -1)
 
     def raise_for_status(self) -> None:
         self.response.raise_for_status()
@@ -166,28 +163,32 @@ class HTTPSRequestsConnectionClass:
         self.protocol = "https"
         self.timeout = timeout
         self.verify = kwargs.get("verify", True)
-        self.session = requests.Session()
-        # having Session.auth set something other than None disables falling back to .netrc file
-        # https://github.com/psf/requests/blob/d63e94f552ebf77ccf45d97e5863ac46500fa2c7/src/requests/sessions.py#L480-L481
-        # see https://github.com/PyGithub/PyGithub/pull/2703
-        self.session.auth = Requester.noopAuth
 
         if retry is None:
-            self.retry = requests.adapters.DEFAULT_RETRIES
+            self.retry = adapters.DEFAULT_RETRIES
         else:
             self.retry = retry
 
         if pool_size is None:
-            self.pool_size = requests.adapters.DEFAULT_POOLSIZE
+            self.pool_size = adapters.DEFAULT_POOLSIZE
         else:
             self.pool_size = pool_size
 
-        self.adapter = requests.adapters.HTTPAdapter(
+        # breaking change (with niquest only):
+        # self.session = Session(
+        #    retries=self.retry, pool_connections=self.pool_size, pool_maxsize=self.pool_size
+        # )
+        self.adapter = adapters.HTTPAdapter(
             max_retries=self.retry,
             pool_connections=self.pool_size,
             pool_maxsize=self.pool_size,
         )
+        self.session = Session()
         self.session.mount("https://", self.adapter)
+        # having Session.auth set something other than None disables falling back to .netrc file
+        # https://github.com/psf/requests/blob/d63e94f552ebf77ccf45d97e5863ac46500fa2c7/src/requests/sessions.py#L480-L481
+        # see https://github.com/PyGithub/PyGithub/pull/2703
+        self.session.auth = Requester.noopAuth
 
     def request(
         self,
@@ -237,28 +238,32 @@ class HTTPRequestsConnectionClass:
         self.protocol = "http"
         self.timeout = timeout
         self.verify = kwargs.get("verify", True)
-        self.session = requests.Session()
-        # having Session.auth set something other than None disables falling back to .netrc file
-        # https://github.com/psf/requests/blob/d63e94f552ebf77ccf45d97e5863ac46500fa2c7/src/requests/sessions.py#L480-L481
-        # see https://github.com/PyGithub/PyGithub/pull/2703
-        self.session.auth = Requester.noopAuth
 
         if retry is None:
-            self.retry = requests.adapters.DEFAULT_RETRIES
+            self.retry = adapters.DEFAULT_RETRIES
         else:
             self.retry = retry  # type: ignore
 
         if pool_size is None:
-            self.pool_size = requests.adapters.DEFAULT_POOLSIZE
+            self.pool_size = adapters.DEFAULT_POOLSIZE
         else:
             self.pool_size = pool_size
 
-        self.adapter = requests.adapters.HTTPAdapter(
+        # breaking change (with niquest only):
+        # self.session = Session(
+        #    retries=self.retry, pool_connections=self.pool_size, pool_maxsize=self.pool_size
+        # )
+        self.adapter = adapters.HTTPAdapter(
             max_retries=self.retry,
             pool_connections=self.pool_size,
             pool_maxsize=self.pool_size,
         )
+        self.session = Session()
         self.session.mount("http://", self.adapter)
+        # having Session.auth set something other than None disables falling back to .netrc file
+        # https://github.com/psf/requests/blob/d63e94f552ebf77ccf45d97e5863ac46500fa2c7/src/requests/sessions.py#L480-L481
+        # see https://github.com/PyGithub/PyGithub/pull/2703
+        self.session.auth = Requester.noopAuth
 
     def request(self, verb: str, url: str, input: None, headers: dict[str, str], stream: bool = False) -> None:
         self.verb = verb
@@ -296,7 +301,7 @@ class Requester:
     _frameBuffer: list[Any]
 
     @staticmethod
-    def noopAuth(request: requests.models.PreparedRequest) -> requests.models.PreparedRequest:
+    def noopAuth(request: PreparedRequest) -> PreparedRequest:
         return request
 
     @classmethod
@@ -1409,7 +1414,7 @@ class Requester:
                 return self.__requestRaw(
                     cnx, verb, path, requestHeaders, input, stream=stream, follow_302_redirect=True
                 )
-            return status, responseHeaders, output
+            return status or 0, responseHeaders, output
         finally:
             # we record the time of this request after it finished
             # to defer next request starting from this request's end, not start

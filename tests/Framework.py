@@ -76,11 +76,12 @@ from urllib.parse import urlsplit
 
 import vcr
 import vcr.cassette
-from requests.structures import CaseInsensitiveDict
 from vcr.matchers import read_body, requests_match
+from vcr.stubs import VCRConnection
 
 import github
 from github import Consts
+from github.requestlib import CaseInsensitiveDict
 
 from . import VcrSerializer
 
@@ -252,6 +253,22 @@ _vcr.register_matcher("request_headers", request_headers)
 _vcr.register_matcher("request_body", request_body)
 _vcr.register_serializer("pygithub-replaydata", VcrSerializer)
 _vcr.register_persister(VcrSerializer.Utf8FilesystemPersister)
+
+
+# urllib3-future >= 2.25.902 (niquests) peeks into an idle pooled connection for unsolicited data
+# before reusing it (``HTTPConnection.peek_and_react``). vcrpy's connection stubs inherit that
+# method, but during playback it runs against vcrpy's ``VCRFakeSocket`` (fails on missing
+# ``gettimeout()``, or on Windows on ``select()`` of a non-socket) and the stub's ``_protocol``
+# (which vcrpy uses for the URL scheme string). Like vcrpy's own ``is_connection_dropped`` patch,
+# report an idle connection during playback and peek into the real connection while recording.
+def _vcrConnectionPeekAndReact(self: VCRConnection, *args: Any, **kwargs: Any) -> bool:
+    if getattr(self.real_connection, "sock", None) is None:
+        return False
+    return self.real_connection.peek_and_react(*args, **kwargs)
+
+
+if not hasattr(VCRConnection, "peek_and_react"):
+    VCRConnection.peek_and_react = _vcrConnectionPeekAndReact  # type: ignore[attr-defined]
 
 
 class CassetteConnection:

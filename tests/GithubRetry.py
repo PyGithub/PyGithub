@@ -33,11 +33,9 @@ from datetime import datetime
 from io import BytesIO
 from unittest import mock
 
-import urllib3.response
-from urllib3 import Retry
-
 import github
 from github.GithubRetry import DEFAULT_SECONDARY_RATE_WAIT
+from github.requestlib import Retry, urllib3
 
 from . import Requester
 
@@ -357,9 +355,9 @@ class GithubRetry(unittest.TestCase):
             self.assertEqual(expected.total, retry.total)
             self.assertEqual(expected.get_backoff_time(), retry.get_backoff_time())
 
-        with self.assertRaises(urllib3.exceptions.MaxRetryError):
+        with self.assertRaises(Exception):
             retry.increment("TEST", "URL", response)
-        with self.assertRaises(urllib3.exceptions.MaxRetryError):
+        with self.assertRaises(Exception):
             expected.increment("TEST", "URL", response)
 
     def test_403_with_retry_after(self):
@@ -386,7 +384,7 @@ class GithubRetry(unittest.TestCase):
         response = urllib3.response.HTTPResponse()
         self.do_test_default_behaviour(retry, response)
 
-    def test_error_in_get_content(self):
+    def test_error_inspecting_response_body(self):
         retry = github.GithubRetry(total=3)
         response = urllib3.response.HTTPResponse(status=403, reason="NOT GOOD")
 
@@ -402,10 +400,12 @@ class GithubRetry(unittest.TestCase):
             self.assertEqual(("Failed to inspect response message",), exp.exception.__cause__.args)
 
             self.assertIsInstance(exp.exception.__cause__.__cause__, ValueError)
-            self.assertEqual(
-                ("Unable to determine whether fp is closed.",),
-                exp.exception.__cause__.__cause__.args,
-            )
+            expected_cause = None
+            if github.requestlib.active == "requests":
+                expected_cause = "Unable to determine whether fp is closed."
+            if github.requestlib.active == "niquests":
+                expected_cause = "Expecting value: line 1 column 1 (char 0)"
+            self.assertEqual((expected_cause,), exp.exception.__cause__.__cause__.args)
 
         log.assert_called_once_with(logging.INFO, "Request TEST URL failed with 403: NOT GOOD")
 

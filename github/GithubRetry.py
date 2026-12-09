@@ -38,17 +38,10 @@ from logging import Logger
 from types import TracebackType
 from typing import Any
 
-from requests import Response
-from requests.models import CaseInsensitiveDict
-from requests.utils import get_encoding_from_headers
-from urllib3 import Retry
-from urllib3.connectionpool import ConnectionPool
-from urllib3.exceptions import MaxRetryError
-from urllib3.response import HTTPResponse
-
 from github.compat import Self
 from github.GithubException import GithubException, RateLimitExceededExceedsMaxWait
 from github.Requester import Requester
+from github.requestlib import CaseInsensitiveDict, Response, Retry, urllib3, utils
 
 DEFAULT_SECONDARY_RATE_WAIT: int = 60
 
@@ -106,9 +99,9 @@ class GithubRetry(Retry):
         self,
         method: str | None = None,
         url: str | None = None,
-        response: HTTPResponse | None = None,  # type: ignore[override]
+        response: urllib3.response.HTTPResponse | None = None,  # type: ignore[override]
         error: Exception | None = None,
-        _pool: ConnectionPool | None = None,
+        _pool: urllib3.ConnectionPool | None = None,
         _stacktrace: TracebackType | None = None,
     ) -> Retry:
         if response:
@@ -139,7 +132,7 @@ class GithubRetry(Retry):
                         try:
                             raise RuntimeError("Failed to inspect response message") from e
                         except RuntimeError as e:
-                            raise GithubException(response.status, content, response.headers) from e  # type: ignore
+                            raise GithubException(response.status, content or response.reason, response.headers) from e  # type: ignore
 
                     try:
                         if Requester.isRateLimitError(message):
@@ -213,7 +206,7 @@ class GithubRetry(Retry):
                             "Response message does not indicate retry-able error",
                         )
                         raise Requester.createException(response.status, response.headers, content)  # type: ignore
-                    except (MaxRetryError, GithubException):
+                    except (urllib3.exceptions.MaxRetryError, GithubException):
                         raise
                     except Exception as e:
                         # we want to fall back to the actual github exception (probably a rate limit error)
@@ -233,7 +226,7 @@ class GithubRetry(Retry):
         return super().increment(method, url, response, error, _pool, _stacktrace)
 
     @staticmethod
-    def get_content(resp: HTTPResponse, url: str) -> bytes:  # type: ignore[override]
+    def get_content(resp: urllib3.response.HTTPResponse, url: str) -> bytes:  # type: ignore[override]
         # logic taken from HTTPAdapter.build_response (requests.adapters)
         response = Response()
 
@@ -244,7 +237,7 @@ class GithubRetry(Retry):
         response.headers = CaseInsensitiveDict(getattr(resp, "headers", {}))
 
         # Set encoding.
-        response.encoding = get_encoding_from_headers(response.headers)
+        response.encoding = utils.get_encoding_from_headers(response.headers)
         response.raw = resp
         response.reason = response.raw.reason  # type: ignore
 

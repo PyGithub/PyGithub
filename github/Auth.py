@@ -39,11 +39,10 @@ from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING
 
-from requests import utils
-
 from github import Consts
 from github.InstallationAuthorization import InstallationAuthorization
 from github.Requester import Requester, WithRequester
+from github.requestlib import utils
 
 if TYPE_CHECKING:
     from github.GithubIntegration import GithubIntegration

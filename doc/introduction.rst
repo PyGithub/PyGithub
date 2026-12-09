@@ -52,6 +52,11 @@ This package is in the `Python Package Index <http://pypi.python.org/pypi/PyGith
 
     pip install PyGithub
 
+PyGithub works with `requests <https://pypi.org/project/requests/>`__ and `niquests <https://pypi.org/project/niquests/>`__
+for connecting to the Github API. The former is the default dependency, the latter can be installed along with PyGithub via::
+
+    pip install PyGithub[niquests]
+
 Creating or updating secrets requires installing PyGithub with encryption support via::
 
     pip install PyGithub[encryption]
