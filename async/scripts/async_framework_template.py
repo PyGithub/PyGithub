@@ -409,6 +409,8 @@ class BasicTestCase(unittest.TestCase):
 
     def tearDown(self):
         super().tearDown()
+        # close event loops of clients created via make_async() or SyncProxy() (self.g's loop is closed by TestCase)
+        SyncProxy.close_loops()
         failed = self.thisTestFailed
         self.__closeCassetteIfNeeded(silent=failed)
         githubasyncio.Requester.Requester.resetConnectionClasses()
@@ -709,12 +711,28 @@ class SyncProxy:
     # Cache: id(obj) -> SyncProxy, so the same underlying object always
     # returns the same wrapper (preserves `is` identity checks).
     _cache: dict[int, SyncProxy] = {}
+    # Event loops created by SyncProxy itself (not handed in), closed by close_loops() at the end of each test.
+    # Otherwise, they are closed only when garbage collected, which emits an "unclosed event loop" ResourceWarning
+    # at an arbitrary point in a later test, e.g. inside an assertWarns() block, where it fails that test.
+    _loops: list[asyncio.AbstractEventLoop] = []
 
     def __init__(self, obj, loop=None):
+        if loop is None:
+            loop = asyncio.new_event_loop()
+            SyncProxy._loops.append(loop)
         object.__setattr__(self, "_obj", obj)
-        object.__setattr__(self, "_loop", loop or asyncio.new_event_loop())
+        object.__setattr__(self, "_loop", loop)
         # Register in cache
         SyncProxy._cache[id(obj)] = self
+
+    @staticmethod
+    def close_loops():
+        """
+        Closes all event loops created by SyncProxy.
+        """
+        loops, SyncProxy._loops = SyncProxy._loops, []
+        for loop in loops:
+            loop.close()
 
     @staticmethod
     def _deep_unwrap(obj):
