@@ -385,17 +385,24 @@ class Issue(CompletableGithubObject):
         url = "/pulls/".join(self.url.rsplit("/issues/", 1))
         return github.PullRequest.PullRequest(self._requester, url=url)
 
-    def add_to_assignees(self, *assignees: NamedUser | str) -> None:
+    def add_to_assignees(
+        self,
+        *assignees: NamedUser | str,
+        agent_assignment: Opt[dict[str, Any]] = NotSet,
+    ) -> None:
         """
         :calls: `POST /repos/{owner}/{repo}/issues/{issue_number}/assignees <https://docs.github.com/en/rest/reference/issues#assignees>`_
         """
         assert all(isinstance(element, (github.NamedUser.NamedUser, str)) for element in assignees), assignees
-        post_parameters = {
+        assert is_optional(agent_assignment, dict), agent_assignment
+        post_parameters: dict[str, Any] = {
             "assignees": [
                 assignee.login if isinstance(assignee, github.NamedUser.NamedUser) else assignee
                 for assignee in assignees
             ]
         }
+        if is_defined(agent_assignment):
+            post_parameters["agent_assignment"] = agent_assignment
         headers, data = self._requester.requestJsonAndCheck("POST", f"{self.url}/assignees", input=post_parameters)
         self._useAttributes(data)
         self._set_complete()
@@ -436,6 +443,7 @@ class Issue(CompletableGithubObject):
         labels: Opt[list[str]] = NotSet,
         assignees: Opt[list[NamedUser | str]] = NotSet,
         state_reason: Opt[str] = NotSet,
+        agent_assignment: Opt[dict[str, Any]] = NotSet,
     ) -> None:
         """
         :calls: `PATCH /repos/{owner}/{repo}/issues/{issue_number} <https://docs.github.com/en/rest/reference/issues>`_
@@ -449,6 +457,7 @@ class Issue(CompletableGithubObject):
         assert is_optional(state, str), state
         assert milestone is None or is_optional(milestone, github.Milestone.Milestone), milestone
         assert is_optional_list(labels, str), labels
+        assert is_optional(agent_assignment, dict), agent_assignment
 
         if assignee is None or is_defined(assignee):
             warnings.warn(
@@ -471,6 +480,7 @@ class Issue(CompletableGithubObject):
                 "state_reason": state_reason,
                 "labels": labels,
                 "assignees": assignees,
+                "agent_assignment": agent_assignment,
                 "milestone": milestone._identity
                 if isinstance(milestone, github.Milestone.Milestone)
                 else (milestone or ""),

@@ -1712,6 +1712,7 @@ class Repository(CompletableGithubObject):
         milestone: Opt[Milestone] = NotSet,
         labels: list[Label] | Opt[list[str]] = NotSet,
         assignees: Opt[list[str]] | list[NamedUser] = NotSet,
+        agent_assignment: Opt[dict[str, Any]] = NotSet,
     ) -> Issue:
         """
         :calls: `POST /repos/{owner}/{repo}/issues <https://docs.github.com/en/rest/reference/issues>`_
@@ -1721,6 +1722,7 @@ class Repository(CompletableGithubObject):
         :param assignees: list of string or :class:`github.NamedUser.NamedUser`
         :param milestone: :class:`github.Milestone.Milestone`
         :param labels: list of :class:`github.Label.Label`
+        :param agent_assignment: dict
         :rtype: :class:`github.Issue.Issue`
         """
         assert isinstance(title, str), title
@@ -1729,6 +1731,7 @@ class Repository(CompletableGithubObject):
         assert is_optional_list(assignees, (github.NamedUser.NamedUser, str)), assignees
         assert is_optional(milestone, github.Milestone.Milestone), milestone
         assert is_optional_list(labels, (github.Label.Label, str)), labels
+        assert is_optional(agent_assignment, dict), agent_assignment
 
         post_parameters: dict[str, Any] = {
             "title": title,
@@ -1752,6 +1755,8 @@ class Repository(CompletableGithubObject):
                 element.name if isinstance(element, github.Label.Label) else element
                 for element in labels  # type: ignore
             ]
+        if is_defined(agent_assignment):
+            post_parameters["agent_assignment"] = agent_assignment
         headers, data = self._requester.requestJsonAndCheck("POST", f"{self.url}/issues", input=post_parameters)
         return github.Issue.Issue(self._requester, headers, data, completed=True)
 
