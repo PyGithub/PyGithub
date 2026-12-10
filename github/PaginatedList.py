@@ -136,10 +136,8 @@ class PaginatedListBase(Generic[T]):
             return self._Slice(self, index)
 
     def __iter__(self) -> Iterator[T]:
-        yield from self.__elements
-        while self._couldGrow():
-            newElements = self._grow()
-            yield from newElements
+        for page in self.__iter_pages():
+            yield from page
 
     @property
     def has_unfetched_pages(self) -> bool:
@@ -160,13 +158,17 @@ class PaginatedListBase(Generic[T]):
         Every response provides a page, so an empty list has a single empty page.
 
         """
+        for page in self.__iter_pages():
+            # Pages are mutable, so return copies of the cached pages.
+            yield page.copy()
+
+    def __iter_pages(self) -> Iterator[Page[T]]:
         index = 0
         while index < len(self.__pages) or self._couldGrow():
             if index == len(self.__pages):
                 self._grow()
             else:
-                # pages are mutable, a copy makes sure modifying a yielded page does not affect later calls to pages()
-                yield self.__pages[index].copy()
+                yield self.__pages[index]
                 index += 1
 
     def _isBiggerThan(self, index: int) -> bool:
