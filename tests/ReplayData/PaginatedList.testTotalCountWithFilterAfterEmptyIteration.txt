@@ -1,0 +1,22 @@
+https
+GET
+api.github.com
+None
+/repos/PyGithub/PyGithub/commits?path=does%2Fnot%2Fexist.txt&per_page=2
+{'User-Agent': 'PyGithub/Python', 'Accept-Encoding': 'gzip, deflate, br, zstd', 'Accept': '*/*', 'Connection': 'keep-alive', 'Authorization': 'token private_token_removed'}
+None
+200
+[('Content-Type', 'application/json; charset=utf-8'), ('Date', 'Fri, 04 Dec 2026 15:29:27 GMT'), ('x-github-edge-region', 'southeastasia'), ('Vary', 'Accept, Authorization, Cookie, X-GitHub-OTP,Accept-Encoding, Accept, X-Requested-With'), ('X-Content-Type-Options', 'nosniff'), ('X-OAuth-Scopes', 'gist, read:org, repo, workflow'), ('X-GitHub-Media-Type', 'github.v3; format=json'), ('X-RateLimit-Remaining', '4909'), ('X-RateLimit-Reset', '1796400456'), ('Cache-Control', 'private, max-age=60, s-maxage=60'), ('X-XSS-Protection', '0'), ('X-RateLimit-Used', '91'), ('X-GitHub-Request-Id', '6A34:228EDA:63FDA1:9C7BEF:6B12DC56'), ('Content-Security-Policy', "default-src 'none'"), ('Server', 'github.com'), ('ETag', '"03aea26197083b8d119f27d8f6f36d1a9a07b4adaf331d64586e79f2da37237d"'), ('X-Frame-Options', 'deny'), ('Referrer-Policy', 'origin-when-cross-origin, strict-origin-when-cross-origin'), ('Strict-Transport-Security', 'max-age=31536000; includeSubdomains; preload'), ('X-RateLimit-Resource', 'core'), ('X-RateLimit-Limit', '5000'), ('x-github-api-version-selected', '2022-11-28'), ('Access-Control-Expose-Headers', 'ETag, Link, Location, Retry-After, X-GitHub-OTP, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Used, X-RateLimit-Resource, X-RateLimit-Reset, X-OAuth-Scopes, X-Accepted-OAuth-Scopes, X-Poll-Interval, X-GitHub-Media-Type, X-GitHub-SSO, X-GitHub-Request-Id, Deprecation, Sunset, Warning'), ('Access-Control-Allow-Origin', '*'), ('x-oauth-client-id', '178c6fc778ccc68e1d6a'), ('Content-Length', '2'), ('X-Accepted-OAuth-Scopes', '')]
+[]
+
+https
+GET
+api.github.com
+None
+/repos/PyGithub/PyGithub/commits?path=does%2Fnot%2Fexist.txt&per_page=1
+{'User-Agent': 'PyGithub/Python', 'Accept-Encoding': 'gzip, deflate, br, zstd', 'Accept': '*/*', 'Connection': 'keep-alive', 'Authorization': 'token private_token_removed'}
+None
+200
+[('Content-Type', 'application/json; charset=utf-8'), ('Date', 'Fri, 04 Dec 2026 15:29:33 GMT'), ('x-github-edge-region', 'southeastasia'), ('Vary', 'Accept, Authorization, Cookie, X-GitHub-OTP,Accept-Encoding, Accept, X-Requested-With'), ('X-Content-Type-Options', 'nosniff'), ('X-OAuth-Scopes', 'gist, read:org, repo, workflow'), ('X-GitHub-Media-Type', 'github.v3; format=json'), ('X-RateLimit-Remaining', '4906'), ('X-RateLimit-Reset', '1796400456'), ('Cache-Control', 'private, max-age=60, s-maxage=60'), ('X-XSS-Protection', '0'), ('X-RateLimit-Used', '94'), ('X-GitHub-Request-Id', '6A40:299766:65D9A4:9E5D38:6B12DC58'), ('Content-Security-Policy', "default-src 'none'"), ('Server', 'github.com'), ('ETag', '"03aea26197083b8d119f27d8f6f36d1a9a07b4adaf331d64586e79f2da37237d"'), ('X-Frame-Options', 'deny'), ('Referrer-Policy', 'origin-when-cross-origin, strict-origin-when-cross-origin'), ('Strict-Transport-Security', 'max-age=31536000; includeSubdomains; preload'), ('X-RateLimit-Resource', 'core'), ('X-RateLimit-Limit', '5000'), ('x-github-api-version-selected', '2022-11-28'), ('Access-Control-Expose-Headers', 'ETag, Link, Location, Retry-After, X-GitHub-OTP, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Used, X-RateLimit-Resource, X-RateLimit-Reset, X-OAuth-Scopes, X-Accepted-OAuth-Scopes, X-Poll-Interval, X-GitHub-Media-Type, X-GitHub-SSO, X-GitHub-Request-Id, Deprecation, Sunset, Warning'), ('Access-Control-Allow-Origin', '*'), ('x-oauth-client-id', '178c6fc778ccc68e1d6a'), ('Content-Length', '2'), ('X-Accepted-OAuth-Scopes', '')]
+[]
+

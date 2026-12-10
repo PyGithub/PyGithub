@@ -1007,7 +1007,9 @@ class PaginatedList(Framework.TestCase):
         with self.captureRequests() as requests:
             files = files.reversed
         self.assertListKeyEqual(
-            requests, lambda r: r.url, ["/repos/PyGithub/PyGithub/commits/f5f9756a1dd52a53820cc54927abb34725377987"]
+            requests,
+            lambda r: r.url,
+            ["/repos/PyGithub/PyGithub/commits/f5f9756a1dd52a53820cc54927abb34725377987?page=1&per_page=3"],
         )
 
         # consuming the first page of files should not fire a request
@@ -1055,3 +1057,68 @@ class PaginatedList(Framework.TestCase):
 
         # accessing totalCount before iterating the PaginatedList triggers another request
         self.assertEqual(repo.get_discussions("id number").totalCount, 65)
+
+    # Tests for #3626: totalCount must keep the list's filter parameters no matter
+    # whether it is accessed before, during or after iteration. The commits of
+    # .github/FUNDING.yml are a small, page-numbered (rel="last") filtered list.
+    FUNDING_PATH = ".github/FUNDING.yml"
+    FUNDING_SHAS = [
+        "b41dd629a167875189475e54209e2a29e0df344f",
+        "d20fd71ca8e8c905a3ded449aea5e03c79216930",
+        "d6f27953428f68af778572d743cbf0904f3fd9e9",
+    ]
+
+    def getFilteredCommits(self, path=FUNDING_PATH):
+        self.g.per_page = 2
+        repo = self.g.withLazy(True).get_repo("PyGithub/PyGithub")
+        return repo.get_commits(path=path)
+
+    def assertFilteredTotalCount(self, paginated_list, expected, filter_param="path="):
+        with self.captureRequests() as requests:
+            self.assertEqual(paginated_list.totalCount, expected)
+            # a second access is served from the cached value
+            self.assertEqual(paginated_list.totalCount, expected)
+        self.assertEqual(len(requests), 1)
+        self.assertIn(filter_param, requests[0].url)
+        self.assertIn("per_page=1", requests[0].url)
+
+    def testTotalCountWithFilterBeforeIteration(self):
+        commits = self.getFilteredCommits()
+        self.assertFilteredTotalCount(commits, 3)
+        self.assertListEqual([c.sha for c in commits], self.FUNDING_SHAS)
+
+    def testTotalCountWithFilterDuringIteration(self):
+        commits = self.getFilteredCommits()
+        self.assertEqual(next(iter(commits)).sha, self.FUNDING_SHAS[0])
+        self.assertFilteredTotalCount(commits, 3)
+
+    def testTotalCountWithFilterAfterIteration(self):
+        commits = self.getFilteredCommits()
+        self.assertListEqual([c.sha for c in commits], self.FUNDING_SHAS)
+        self.assertFilteredTotalCount(commits, 3)
+
+    def testTotalCountWithFilterAfterEmptyIteration(self):
+        commits = self.getFilteredCommits(path="does/not/exist.txt")
+        self.assertListEqual(list(commits), [])
+        self.assertFilteredTotalCount(commits, 0)
+
+    def testLastPageUrlWithFilterAfterIteration(self):
+        commits = self.getFilteredCommits()
+        self.assertListEqual([c.sha for c in commits], self.FUNDING_SHAS)
+        with self.captureRequests() as requests:
+            last_url = commits._getLastPageUrl()
+        self.assertEqual(len(requests), 1)
+        self.assertIn("path=", requests[0].url)
+        self.assertIn("per_page=2", requests[0].url)
+        self.assertIn("path=.github%2FFUNDING.yml", last_url)
+        self.assertIn("page=2", last_url)
+
+    def testReversedTotalCountWithFilter(self):
+        commits = self.getFilteredCommits().reversed
+        self.assertFilteredTotalCount(commits, 3)
+        self.assertListEqual([c.sha for c in commits], list(reversed(self.FUNDING_SHAS)))
+
+    def testReversedSearchTotalCount(self):
+        self.g.per_page = 2
+        results = self.g.search_issues('repo:PyGithub/PyGithub is:issue is:closed label:"documentation"').reversed
+        self.assertFilteredTotalCount(results, 7, filter_param="q=")
