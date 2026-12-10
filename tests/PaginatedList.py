@@ -85,6 +85,18 @@ class PaginatedList(Framework.TestCase):
             self.assertEqual(len(list(self.list)), 333)
             self.assertEqual(len(list(self.list)), 333)
 
+    def testInterleavedIterations(self):
+        with self.replayData("PaginatedList.testIteration.txt"):
+            partial = iter(self.list)
+            first = next(partial)
+            all_issues = list(self.list)
+
+            self.assertEqual(len(all_issues), 333)
+            self.assertIs(first, all_issues[0])
+            with self.captureRequests() as requests:
+                self.assertListEqual([issue.id for issue in partial], [issue.id for issue in all_issues[1:]])
+            self.assertEqual(len(requests), 0)
+
     def testIntIndexingInFirstPage(self):
         with self.replayData("PaginatedList.testGetFirstPage.txt"):
             self.assertEqual(self.list[0].id, 4772349)
