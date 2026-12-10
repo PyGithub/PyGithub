@@ -208,7 +208,7 @@ class SourceImport(CompletableGithubObject):
         self, additional_headers: dict[str, Any] | None = None, parameters: dict[str, Any] | None = None
     ) -> bool:
         import_header = {"Accept": Consts.mediaTypeImportPreview}
-        return super().update(additional_headers=import_header, parameters=parameters)
+        return super().update(additional_headers={**import_header, **(additional_headers or {})}, parameters=parameters)
 
     def _useAttributes(self, attributes: dict[str, Any]) -> None:
         if "authors_count" in attributes:  # pragma no branch

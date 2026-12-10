@@ -858,7 +858,7 @@ class CompletableGithubObjectWithPaginatedProperty(CompletableGithubObject):
         # inject pagination parameters into the complete request
         parameters = {**parameters} if parameters else {}
         parameters.update(**self.__pagination_parameters)
-        return super().update(parameters=parameters)
+        return super().update(additional_headers=additional_headers, parameters=parameters)
 
 
 Param = ParamSpec("Param")
