@@ -2696,6 +2696,28 @@ class LazyRepository(Framework.TestCase):
         lazy_repo = self.getEagerRepository()
         self.assertFalse(lazy_repo.get_vulnerability_alert())
 
+    def testGetPrivateVulnerabilityReporting(self):
+        lazy_repo = self.getLazyRepository()
+        self.assertTrue(lazy_repo.get_private_vulnerability_reporting())
+
+    def testGetPrivateVulnerabilityReportingWhenTurnedOff(self):
+        lazy_repo = self.getLazyRepository()
+        self.assertFalse(lazy_repo.get_private_vulnerability_reporting())
+
+    def testEnablePrivateVulnerabilityReporting(self):
+        lazy_repo = self.getLazyRepository()
+        self.assertTrue(lazy_repo.enable_private_vulnerability_reporting())
+
+        lazy_repo = self.g.withLazy(True).get_repo("random")
+        self.assertFalse(lazy_repo.enable_private_vulnerability_reporting())
+
+    def testDisablePrivateVulnerabilityReporting(self):
+        lazy_repo = self.getLazyRepository()
+        self.assertTrue(lazy_repo.disable_private_vulnerability_reporting())
+
+        lazy_repo = self.g.withLazy(True).get_repo("random")
+        self.assertFalse(lazy_repo.disable_private_vulnerability_reporting())
+
     def testRequester(self):
         lazy_repo = self.getLazyRepository()
         assert lazy_repo.requester is lazy_repo._requester

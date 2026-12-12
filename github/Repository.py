@@ -4166,6 +4166,30 @@ class Repository(CompletableGithubObject):
         )
         return status == 204
 
+    def get_private_vulnerability_reporting(self) -> bool:
+        """
+        :calls: `GET /repos/{owner}/{repo}/private-vulnerability-reporting <https://docs.github.com/en/rest/repos/repos#check-if-private-vulnerability-reporting-is-enabled-for-a-repository>`_
+        :rtype: bool
+        """
+        _, data = self._requester.requestJsonAndCheck("GET", f"{self.url}/private-vulnerability-reporting")
+        return data["enabled"]
+
+    def enable_private_vulnerability_reporting(self) -> bool:
+        """
+        :calls: `PUT /repos/{owner}/{repo}/private-vulnerability-reporting <https://docs.github.com/en/rest/repos/repos#enable-private-vulnerability-reporting-for-a-repository>`_
+        :rtype: bool
+        """
+        status, _, _ = self._requester.requestJson("PUT", f"{self.url}/private-vulnerability-reporting")
+        return status == 204
+
+    def disable_private_vulnerability_reporting(self) -> bool:
+        """
+        :calls: `DELETE /repos/{owner}/{repo}/private-vulnerability-reporting <https://docs.github.com/en/rest/repos/repos#disable-private-vulnerability-reporting-for-a-repository>`_
+        :rtype: bool
+        """
+        status, _, _ = self._requester.requestJson("DELETE", f"{self.url}/private-vulnerability-reporting")
+        return status == 204
+
     def remove_from_collaborators(self, collaborator: str | NamedUser) -> None:
         """
         :calls: `DELETE /repos/{owner}/{repo}/collaborators/{username} <https://docs.github.com/en/rest/reference/repos#collaborators>`_
