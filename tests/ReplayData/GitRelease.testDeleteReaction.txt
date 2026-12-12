@@ -1,0 +1,10 @@
+https
+DELETE
+api.github.com
+None
+/repos/rickrickston123/RepoTest/releases/28524234/reactions/310246012
+{'Authorization': 'token private_token_removed', 'Accept': 'application/vnd.github.squirrel-girl-preview', 'User-Agent': 'PyGithub/Python'}
+None
+204
+[('Status', '204 No Content')]
+

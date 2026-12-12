@@ -249,6 +249,22 @@ class GitRelease(Framework.TestCase):
         self.assertTrue(asset is not None)
         self.assertEqual(asset.id, asset_id)
 
+    def testGetReactions(self):
+        reactions = self.release.get_reactions()
+        self.assertListKeyEqual(reactions, lambda r: r.content, ["+1", "rocket"])
+        self.assertEqual(reactions[0].id, 310245657)
+        self.assertEqual(reactions[0].user.login, user)
+        self.assertEqual(reactions[0].created_at, datetime(2020, 7, 14, 17, 20, 11, tzinfo=timezone.utc))
+
+    def testCreateReaction(self):
+        reaction = self.release.create_reaction("hooray")
+        self.assertEqual(reaction.id, 310246012)
+        self.assertEqual(reaction.content, "hooray")
+        self.assertEqual(reaction.user.id, author_id)
+
+    def testDeleteReaction(self):
+        self.assertTrue(self.release.delete_reaction(310246012))
+
     def testDelete(self):
         self.setUpNewRelease()
         self.new_release.delete_release()

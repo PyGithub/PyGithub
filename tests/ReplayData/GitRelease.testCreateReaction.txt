@@ -1,0 +1,10 @@
+https
+POST
+api.github.com
+None
+/repos/rickrickston123/RepoTest/releases/28524234/reactions
+{'Content-Type': 'application/json', 'Authorization': 'token private_token_removed', 'Accept': 'application/vnd.github.squirrel-girl-preview', 'User-Agent': 'PyGithub/Python'}
+{"content": "hooray"}
+201
+[('Content-Type', 'application/json; charset=utf-8'), ('Status', '201 Created')]
+{"id":310246012,"node_id":"REA_lATOEPcxnc4BJuepzhJ90Hw","user":{"login":"rickrickston123","id":64711998,"node_id":"MDQ6VXNlcjY0NzExOTk4","avatar_url":"https://avatars0.githubusercontent.com/u/64711998?v=4","gravatar_id":"","url":"https://api.github.com/users/rickrickston123","html_url":"https://github.com/rickrickston123","followers_url":"https://api.github.com/users/rickrickston123/followers","following_url":"https://api.github.com/users/rickrickston123/following{/other_user}","gists_url":"https://api.github.com/users/rickrickston123/gists{/gist_id}","starred_url":"https://api.github.com/users/rickrickston123/starred{/owner}{/repo}","subscriptions_url":"https://api.github.com/users/rickrickston123/subscriptions","organizations_url":"https://api.github.com/users/rickrickston123/orgs","repos_url":"https://api.github.com/users/rickrickston123/repos","events_url":"https://api.github.com/users/rickrickston123/events{/privacy}","received_events_url":"https://api.github.com/users/rickrickston123/received_events","type":"User","site_admin":false},"content":"hooray","created_at":"2020-07-14T17:21:02Z"}

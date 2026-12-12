@@ -68,6 +68,7 @@ from typing import TYPE_CHECKING, Any, BinaryIO
 
 import github.GitReleaseAsset
 import github.NamedUser
+import github.Reaction
 from github.compat import deprecated
 from github.GithubObject import Attribute, CompletableGithubObject, NotSet, Opt, is_optional
 from github.PaginatedList import PaginatedList
@@ -77,6 +78,7 @@ from . import Consts
 if TYPE_CHECKING:
     from github.GitReleaseAsset import GitReleaseAsset
     from github.NamedUser import NamedUser
+    from github.Reaction import Reaction
 
 
 class GitRelease(CompletableGithubObject):
@@ -393,6 +395,51 @@ class GitRelease(CompletableGithubObject):
             f"{self.url}/assets",
             None,
         )
+
+    def get_reactions(self) -> PaginatedList[Reaction]:
+        """
+        :calls: `GET /repos/{owner}/{repo}/releases/{release_id}/reactions <https://docs.github.com/en/rest/reactions/reactions#list-reactions-for-a-release>`_
+        :return: :class:`github.PaginatedList.PaginatedList` of :class:`github.Reaction.Reaction`
+        """
+        return PaginatedList(
+            github.Reaction.Reaction,
+            self._requester,
+            f"{self.url}/reactions",
+            None,
+            headers={"Accept": Consts.mediaTypeReactionsPreview},
+        )
+
+    def create_reaction(self, reaction_type: str) -> Reaction:
+        """
+        :calls: `POST /repos/{owner}/{repo}/releases/{release_id}/reactions <https://docs.github.com/en/rest/reactions/reactions#create-reaction-for-a-release>`_
+        :param reaction_type: string, one of ``+1``, ``laugh``, ``heart``, ``hooray``, ``rocket`` or ``eyes``
+        :rtype: :class:`github.Reaction.Reaction`
+        """
+        assert isinstance(reaction_type, str), reaction_type
+        post_parameters = {
+            "content": reaction_type,
+        }
+        headers, data = self._requester.requestJsonAndCheck(
+            "POST",
+            f"{self.url}/reactions",
+            input=post_parameters,
+            headers={"Accept": Consts.mediaTypeReactionsPreview},
+        )
+        return github.Reaction.Reaction(self._requester, headers, data)
+
+    def delete_reaction(self, reaction_id: int) -> bool:
+        """
+        :calls: `DELETE /repos/{owner}/{repo}/releases/{release_id}/reactions/{reaction_id} <https://docs.github.com/en/rest/reactions/reactions#delete-a-release-reaction>`_
+        :param reaction_id: integer
+        :rtype: bool
+        """
+        assert isinstance(reaction_id, int), reaction_id
+        status, _, _ = self._requester.requestJson(
+            "DELETE",
+            f"{self.url}/reactions/{reaction_id}",
+            headers={"Accept": Consts.mediaTypeReactionsPreview},
+        )
+        return status == 204
 
     def _useAttributes(self, attributes: dict[str, Any]) -> None:
         if "assets" in attributes:
