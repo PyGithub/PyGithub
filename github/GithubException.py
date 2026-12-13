@@ -58,7 +58,7 @@ class GithubException(Exception):
     def __init__(
         self,
         status: int,
-        data: Any = None,
+        data: object = None,
         headers: dict[str, str] | None = None,
         message: str | None = None,
     ):
@@ -147,7 +147,7 @@ class RateLimitExceededExceedsMaxWait(RateLimitExceededException):
     def __init__(
         self,
         status: int,
-        data: Any = None,
+        data: object = None,
         headers: dict[str, str] | None = None,
         message: str | None = None,
         wait: float | None = None,
