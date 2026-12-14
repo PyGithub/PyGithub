@@ -136,10 +136,13 @@ class PaginatedListBase(Generic[T]):
             return self._Slice(self, index)
 
     def __iter__(self) -> Iterator[T]:
-        yield from self.__elements
-        while self._couldGrow():
-            newElements = self._grow()
-            yield from newElements
+        index = 0
+        while index < len(self.__pages) or self._couldGrow():
+            if index == len(self.__pages):
+                self._grow()
+            else:
+                yield from self.__pages[index]
+                index += 1
 
     @property
     def has_unfetched_pages(self) -> bool:
