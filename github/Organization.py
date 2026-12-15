@@ -650,6 +650,16 @@ class Organization(CompletableGithubObject):
         return self._updated_at.value
 
     @property
+    def _org_url(self) -> str:
+        # GitHub reports the url of an organization embedded in another resource
+        # (e.g. Repository.organization) as /users/{login}, which is not a valid
+        # organization endpoint. Build the canonical organization URL from login.
+        url = self.url
+        if url.startswith("/orgs/"):
+            return url
+        return f"{self._requester.base_url.rstrip('/')}/orgs/{self.login}"
+
+    @property
     def url(self) -> str:
         self._completeIfNotSet(self._url)
         return self._url.value
@@ -672,7 +682,7 @@ class Organization(CompletableGithubObject):
         assert isinstance(member, github.NamedUser.NamedUser), member
         put_parameters = NotSet.remove_unset_items({"role": role})
         headers, data = self._requester.requestJsonAndCheck(
-            "PUT", f"{self.url}/memberships/{member._identity}", input=put_parameters
+            "PUT", f"{self._org_url}/memberships/{member._identity}", input=put_parameters
         )
 
     def add_to_public_members(self, public_member: NamedUser) -> None:
@@ -681,7 +691,7 @@ class Organization(CompletableGithubObject):
         """
         assert isinstance(public_member, github.NamedUser.NamedUser), public_member
         headers, data = self._requester.requestJsonAndCheck(
-            "PUT", f"{self.url}/public_members/{public_member._identity}"
+            "PUT", f"{self._org_url}/public_members/{public_member._identity}"
         )
 
     def create_fork(
@@ -762,7 +772,7 @@ class Organization(CompletableGithubObject):
                 "active": active,
             }
         )
-        headers, data = self._requester.requestJsonAndCheck("POST", f"{self.url}/hooks", input=post_parameters)
+        headers, data = self._requester.requestJsonAndCheck("POST", f"{self._org_url}/hooks", input=post_parameters)
         return github.Hook.Hook(self._requester, headers, data, completed=True)
 
     def create_project(self, name: str, body: Opt[str] = NotSet) -> Project:
@@ -775,7 +785,7 @@ class Organization(CompletableGithubObject):
 
         headers, data = self._requester.requestJsonAndCheck(
             "POST",
-            f"{self.url}/projects",
+            f"{self._org_url}/projects",
             input=post_parameters,
             headers={"Accept": Consts.mediaTypeProjectsPreview},
         )
@@ -877,7 +887,7 @@ class Organization(CompletableGithubObject):
 
         headers, data = self._requester.requestJsonAndCheck(
             "POST",
-            f"{self.url}/repos",
+            f"{self._org_url}/repos",
             input=post_parameters,
             headers={"Accept": Consts.repoVisibilityPreview},
         )
@@ -931,7 +941,7 @@ class Organization(CompletableGithubObject):
                 put_parameters["selected_repository_ids"] = [str(element.id) for element in selected_repositories]
 
         quoted_secret_name = urllib.parse.quote(secret_name, safe="")
-        url = f"{self.url}/{secret_type}/secrets/{quoted_secret_name}"
+        url = f"{self._org_url}/{secret_type}/secrets/{quoted_secret_name}"
         self._requester.requestJsonAndCheck("PUT", url, input=put_parameters)
 
         return github.OrganizationSecret.OrganizationSecret(
@@ -958,7 +968,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             github.OrganizationSecret.OrganizationSecret,
             self._requester,
-            f"{self.url}/{secret_type}/secrets",
+            f"{self._org_url}/{secret_type}/secrets",
             None,
             list_item="secrets",
         )
@@ -974,7 +984,7 @@ class Organization(CompletableGithubObject):
         assert isinstance(secret_name, str), secret_name
         assert secret_type in ["actions", "dependabot"], "secret_type should be actions or dependabot"
         secret_name = urllib.parse.quote(secret_name, safe="")
-        url = f"{self.url}/{secret_type}/secrets/{secret_name}"
+        url = f"{self._org_url}/{secret_type}/secrets/{secret_name}"
         return github.OrganizationSecret.OrganizationSecret(self._requester, url=url)
 
     def create_team(
@@ -1021,7 +1031,7 @@ class Organization(CompletableGithubObject):
         )
         if is_defined(repo_names):
             post_parameters["repo_names"] = [element._identity for element in repo_names]
-        headers, data = self._requester.requestJsonAndCheck("POST", f"{self.url}/teams", input=post_parameters)
+        headers, data = self._requester.requestJsonAndCheck("POST", f"{self._org_url}/teams", input=post_parameters)
         return github.Team.Team(self._requester, headers, data, completed=True)
 
     def create_variable(
@@ -1057,10 +1067,10 @@ class Organization(CompletableGithubObject):
         if is_defined(selected_repositories):
             post_parameters["selected_repository_ids"] = [element.id for element in selected_repositories]
 
-        self._requester.requestJsonAndCheck("POST", f"{self.url}/actions/variables", input=post_parameters)
+        self._requester.requestJsonAndCheck("POST", f"{self._org_url}/actions/variables", input=post_parameters)
 
         quoted_variable_name = urllib.parse.quote(variable_name, safe="")
-        url = f"{self.url}/actions/variables/{quoted_variable_name}"
+        url = f"{self._org_url}/actions/variables/{quoted_variable_name}"
         return github.OrganizationVariable.OrganizationVariable(
             requester=self._requester,
             headers={},
@@ -1082,7 +1092,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             github.OrganizationVariable.OrganizationVariable,
             self._requester,
-            f"{self.url}/actions/variables",
+            f"{self._org_url}/actions/variables",
             None,
             list_item="variables",
         )
@@ -1095,7 +1105,7 @@ class Organization(CompletableGithubObject):
         """
         assert isinstance(variable_name, str), variable_name
         variable_name = urllib.parse.quote(variable_name, safe="")
-        url = f"{self.url}/actions/variables/{variable_name}"
+        url = f"{self._org_url}/actions/variables/{variable_name}"
         return github.OrganizationVariable.OrganizationVariable(self._requester, url=url)
 
     def delete_hook(self, id: int) -> None:
@@ -1105,7 +1115,7 @@ class Organization(CompletableGithubObject):
         :rtype: None`
         """
         assert isinstance(id, int), id
-        headers, data = self._requester.requestJsonAndCheck("DELETE", f"{self.url}/hooks/{id}")
+        headers, data = self._requester.requestJsonAndCheck("DELETE", f"{self._org_url}/hooks/{id}")
 
     def edit(
         self,
@@ -1139,7 +1149,7 @@ class Organization(CompletableGithubObject):
             }
         )
 
-        headers, data = self._requester.requestJsonAndCheck("PATCH", self.url, input=post_parameters)
+        headers, data = self._requester.requestJsonAndCheck("PATCH", self._org_url, input=post_parameters)
         self._useAttributes(data)
         self._set_complete()
 
@@ -1164,7 +1174,9 @@ class Organization(CompletableGithubObject):
             {"name": name, "config": config, "events": events, "active": active}
         )
 
-        headers, data = self._requester.requestJsonAndCheck("PATCH", f"{self.url}/hooks/{id}", input=post_parameters)
+        headers, data = self._requester.requestJsonAndCheck(
+            "PATCH", f"{self._org_url}/hooks/{id}", input=post_parameters
+        )
         return github.Hook.Hook(self._requester, headers, data, completed=True)
 
     def get_events(self) -> PaginatedList[Event]:
@@ -1172,21 +1184,21 @@ class Organization(CompletableGithubObject):
         :calls: `GET /orgs/{org}/events <https://docs.github.com/en/rest/reference/activity#events>`_
         :rtype: :class:`PaginatedList` of :class:`github.Event.Event`
         """
-        return PaginatedList(github.Event.Event, self._requester, f"{self.url}/events", None)
+        return PaginatedList(github.Event.Event, self._requester, f"{self._org_url}/events", None)
 
     def get_hook(self, id: int) -> Hook:
         """
         :calls: `GET /orgs/{org}/hooks/{hook_id} <https://docs.github.com/en/rest/reference/orgs#webhooks>`_
         """
         assert isinstance(id, int), id
-        url = f"{self.url}/hooks/{id}"
+        url = f"{self._org_url}/hooks/{id}"
         return github.Hook.Hook(self._requester, url=url)
 
     def get_hooks(self) -> PaginatedList[Hook]:
         """
         :calls: `GET /orgs/{org}/hooks <https://docs.github.com/en/rest/reference/orgs#webhooks>`_
         """
-        return PaginatedList(github.Hook.Hook, self._requester, f"{self.url}/hooks", None)
+        return PaginatedList(github.Hook.Hook, self._requester, f"{self._org_url}/hooks", None)
 
     def get_hook_delivery(self, hook_id: int, delivery_id: int) -> HookDelivery:
         """
@@ -1198,7 +1210,7 @@ class Organization(CompletableGithubObject):
         assert isinstance(hook_id, int), hook_id
         assert isinstance(delivery_id, int), delivery_id
         headers, data = self._requester.requestJsonAndCheck(
-            "GET", f"{self.url}/hooks/{hook_id}/deliveries/{delivery_id}"
+            "GET", f"{self._org_url}/hooks/{hook_id}/deliveries/{delivery_id}"
         )
         return github.HookDelivery.HookDelivery(self._requester, headers, data)
 
@@ -1212,7 +1224,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             github.HookDelivery.HookDeliverySummary,
             self._requester,
-            f"{self.url}/hooks/{hook_id}/deliveries",
+            f"{self._org_url}/hooks/{hook_id}/deliveries",
             None,
         )
 
@@ -1249,7 +1261,7 @@ class Organization(CompletableGithubObject):
             url_parameters["labels"] = ",".join(label.name for label in labels)
         if is_defined(since):
             url_parameters["since"] = since.strftime("%Y-%m-%dT%H:%M:%SZ")
-        return PaginatedList(github.Issue.Issue, self._requester, f"{self.url}/issues", url_parameters)
+        return PaginatedList(github.Issue.Issue, self._requester, f"{self._org_url}/issues", url_parameters)
 
     def get_members(
         self,
@@ -1267,7 +1279,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             github.NamedUser.NamedUser,
             self._requester,
-            f"{self.url}/members",
+            f"{self._org_url}/members",
             url_parameters,
         )
 
@@ -1280,7 +1292,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             github.Project.Project,
             self._requester,
-            f"{self.url}/projects",
+            f"{self._org_url}/projects",
             url_parameters,
             headers={"Accept": Consts.mediaTypeProjectsPreview},
         )
@@ -1293,7 +1305,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             github.NamedUser.NamedUser,
             self._requester,
-            f"{self.url}/public_members",
+            f"{self._org_url}/public_members",
             None,
         )
 
@@ -1307,7 +1319,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             github.NamedUser.NamedUser,
             self._requester,
-            f"{self.url}/outside_collaborators",
+            f"{self._org_url}/outside_collaborators",
             url_parameters,
         )
 
@@ -1319,7 +1331,7 @@ class Organization(CompletableGithubObject):
         """
         assert isinstance(collaborator, github.NamedUser.NamedUser), collaborator
         headers, data = self._requester.requestJsonAndCheck(
-            "DELETE", f"{self.url}/outside_collaborators/{collaborator._identity}"
+            "DELETE", f"{self._org_url}/outside_collaborators/{collaborator._identity}"
         )
 
     def convert_to_outside_collaborator(self, member: NamedUser) -> None:
@@ -1330,7 +1342,7 @@ class Organization(CompletableGithubObject):
         """
         assert isinstance(member, github.NamedUser.NamedUser), member
         headers, data = self._requester.requestJsonAndCheck(
-            "PUT", f"{self.url}/outside_collaborators/{member._identity}"
+            "PUT", f"{self._org_url}/outside_collaborators/{member._identity}"
         )
 
     def get_public_key(self, secret_type: str = "actions") -> PublicKey:
@@ -1340,7 +1352,7 @@ class Organization(CompletableGithubObject):
         :param secret_type: string options actions or dependabot
         :rtype: :class:`github.PublicKey.PublicKey`
         """
-        headers, data = self._requester.requestJsonAndCheck("GET", f"{self.url}/{secret_type}/secrets/public-key")
+        headers, data = self._requester.requestJsonAndCheck("GET", f"{self._org_url}/{secret_type}/secrets/public-key")
         return github.PublicKey.PublicKey(self._requester, headers, data, completed=True)
 
     def get_copilot(self) -> Copilot:
@@ -1384,7 +1396,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             github.Repository.Repository,
             self._requester,
-            f"{self.url}/repos",
+            f"{self._org_url}/repos",
             url_parameters,
             headers={"Accept": Consts.repoVisibilityPreview},
         )
@@ -1403,14 +1415,14 @@ class Organization(CompletableGithubObject):
         """
         assert isinstance(slug, str), slug
         slug = urllib.parse.quote(slug, safe="")
-        url = f"{self.url}/teams/{slug}"
+        url = f"{self._org_url}/teams/{slug}"
         return github.Team.Team(self._requester, url=url)
 
     def get_teams(self) -> PaginatedList[Team]:
         """
         :calls: `GET /orgs/{org}/teams <https://docs.github.com/en/rest/reference/teams#list-teams>`_
         """
-        return PaginatedList(github.Team.Team, self._requester, f"{self.url}/teams", None)
+        return PaginatedList(github.Team.Team, self._requester, f"{self._org_url}/teams", None)
 
     @deprecated("Use get_invitations instead")
     def invitations(self) -> PaginatedList[OrganizationInvitation]:
@@ -1426,7 +1438,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             github.NamedUser.OrganizationInvitation,
             self._requester,
-            f"{self.url}/invitations",
+            f"{self._org_url}/invitations",
             None,
             headers={"Accept": Consts.mediaTypeOrganizationInvitationPreview},
         )
@@ -1438,7 +1450,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             github.NamedUser.OrganizationInvitation,
             self._requester,
-            f"{self.url}/failed_invitations",
+            f"{self._org_url}/failed_invitations",
             None,
         )
 
@@ -1473,7 +1485,7 @@ class Organization(CompletableGithubObject):
 
         headers, data = self._requester.requestJsonAndCheck(
             "POST",
-            f"{self.url}/invitations",
+            f"{self._org_url}/invitations",
             headers={"Accept": Consts.mediaTypeOrganizationInvitationPreview},
             input=parameters,
         )
@@ -1490,7 +1502,7 @@ class Organization(CompletableGithubObject):
         :rtype: bool
         """
         assert isinstance(invitee, github.NamedUser.NamedUser), invitee
-        status, headers, data = self._requester.requestJson("DELETE", f"{self.url}/invitations/{invitee.id}")
+        status, headers, data = self._requester.requestJson("DELETE", f"{self._org_url}/invitations/{invitee.id}")
         return status == 204
 
     def has_in_members(self, member: NamedUser) -> bool:
@@ -1500,7 +1512,7 @@ class Organization(CompletableGithubObject):
         :rtype: bool
         """
         assert isinstance(member, github.NamedUser.NamedUser), member
-        status, headers, data = self._requester.requestJson("GET", f"{self.url}/members/{member._identity}")
+        status, headers, data = self._requester.requestJson("GET", f"{self._org_url}/members/{member._identity}")
         if status == 302:
             status, headers, data = self._requester.requestJson("GET", headers["location"])
         return status == 204
@@ -1513,7 +1525,7 @@ class Organization(CompletableGithubObject):
         """
         assert isinstance(public_member, github.NamedUser.NamedUser), public_member
         status, headers, data = self._requester.requestJson(
-            "GET", f"{self.url}/public_members/{public_member._identity}"
+            "GET", f"{self._org_url}/public_members/{public_member._identity}"
         )
         return status == 204
 
@@ -1524,7 +1536,7 @@ class Organization(CompletableGithubObject):
         :rtype: None
         """
         assert isinstance(member, github.NamedUser.NamedUser), member
-        headers, data = self._requester.requestJsonAndCheck("DELETE", f"{self.url}/memberships/{member._identity}")
+        headers, data = self._requester.requestJsonAndCheck("DELETE", f"{self._org_url}/memberships/{member._identity}")
 
     def remove_from_members(self, member: NamedUser) -> None:
         """
@@ -1533,7 +1545,7 @@ class Organization(CompletableGithubObject):
         :rtype: None
         """
         assert isinstance(member, github.NamedUser.NamedUser), member
-        headers, data = self._requester.requestJsonAndCheck("DELETE", f"{self.url}/members/{member._identity}")
+        headers, data = self._requester.requestJsonAndCheck("DELETE", f"{self._org_url}/members/{member._identity}")
 
     def remove_from_public_members(self, public_member: NamedUser) -> None:
         """
@@ -1543,7 +1555,7 @@ class Organization(CompletableGithubObject):
         """
         assert isinstance(public_member, github.NamedUser.NamedUser), public_member
         headers, data = self._requester.requestJsonAndCheck(
-            "DELETE", f"{self.url}/public_members/{public_member._identity}"
+            "DELETE", f"{self._org_url}/public_members/{public_member._identity}"
         )
 
     def create_migration(
@@ -1573,7 +1585,7 @@ class Organization(CompletableGithubObject):
 
         headers, data = self._requester.requestJsonAndCheck(
             "POST",
-            f"/orgs/{self.login}/migrations",
+            f"{self._org_url}/migrations",
             input=post_parameters,
             headers={"Accept": Consts.mediaTypeMigrationPreview},
         )
@@ -1587,7 +1599,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             github.Migration.Migration,
             self._requester,
-            f"/orgs/{self.login}/migrations",
+            f"{self._org_url}/migrations",
             None,
             headers={"Accept": Consts.mediaTypeMigrationPreview},
         )
@@ -1600,7 +1612,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             github.Installation.Installation,
             self._requester,
-            f"{self.url}/installations",
+            f"{self._org_url}/installations",
             None,
             headers=None,
             list_item="installations",
@@ -1653,7 +1665,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             github.OrganizationDependabotAlert.OrganizationDependabotAlert,
             self._requester,
-            f"{self.url}/dependabot/alerts",
+            f"{self._org_url}/dependabot/alerts",
             url_parameters,
         )
 
@@ -1710,7 +1722,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             github.OrganizationCodeScanAlert.OrganizationCodeScanAlert,
             self._requester,
-            f"{self.url}/code-scanning/alerts",
+            f"{self._org_url}/code-scanning/alerts",
             url_parameters,
         )
 
@@ -1781,7 +1793,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             github.OrganizationSecretScanAlert.OrganizationSecretScanAlert,
             self._requester,
-            f"{self.url}/secret-scanning/alerts",
+            f"{self._org_url}/secret-scanning/alerts",
             url_parameters,
         )
 
@@ -1793,7 +1805,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             contentClass=github.OrganizationCustomProperty.OrganizationCustomProperty,
             requester=self._requester,
-            firstUrl=f"{self.url}/properties/schema",
+            firstUrl=f"{self._org_url}/properties/schema",
             firstParams=None,
         )
 
@@ -1805,7 +1817,7 @@ class Organization(CompletableGithubObject):
         """
         assert isinstance(property_name, str), property_name
         headers, data = self._requester.requestJsonAndCheck(
-            "GET", f"{self.url}/properties/schema/{urllib.parse.quote(property_name)}"
+            "GET", f"{self._org_url}/properties/schema/{urllib.parse.quote(property_name)}"
         )
         return github.OrganizationCustomProperty.OrganizationCustomProperty(
             requester=self._requester,
@@ -1824,7 +1836,7 @@ class Organization(CompletableGithubObject):
         assert all(isinstance(p, github.OrganizationCustomProperty.CustomProperty) for p in properties), properties
         patch_parameters = {"properties": [p.to_dict() for p in properties]}
         headers, data = self._requester.requestJsonAndCheck(
-            "PATCH", f"{self.url}/properties/schema", input=patch_parameters
+            "PATCH", f"{self._org_url}/properties/schema", input=patch_parameters
         )
         return [
             github.OrganizationCustomProperty.OrganizationCustomProperty(
@@ -1845,7 +1857,7 @@ class Organization(CompletableGithubObject):
         post_parameters = property.to_dict()
         property_name = post_parameters.pop("property_name")
         headers, data = self._requester.requestJsonAndCheck(
-            "PUT", f"{self.url}/properties/schema/{property_name}", input=post_parameters
+            "PUT", f"{self._org_url}/properties/schema/{property_name}", input=post_parameters
         )
         return github.OrganizationCustomProperty.OrganizationCustomProperty(
             requester=self._requester, headers=headers, attributes=data
@@ -1858,7 +1870,7 @@ class Organization(CompletableGithubObject):
         :rtype: None
         """
         assert isinstance(property_name, str), property_name
-        self._requester.requestJsonAndCheck("DELETE", f"{self.url}/properties/schema/{property_name}")
+        self._requester.requestJsonAndCheck("DELETE", f"{self._org_url}/properties/schema/{property_name}")
 
     def list_custom_property_values(
         self, repository_query: Opt[str] = NotSet
@@ -1870,7 +1882,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             contentClass=github.OrganizationCustomProperty.RepositoryCustomPropertyValues,
             requester=self._requester,
-            firstUrl=f"{self.url}/properties/values",
+            firstUrl=f"{self._org_url}/properties/values",
             firstParams=NotSet.remove_unset_items({"repository_query": repository_query}),
         )
 
@@ -1892,7 +1904,7 @@ class Organization(CompletableGithubObject):
             "repository_names": repository_names,
             "properties": [{"property_name": k, "value": v} for k, v in properties.items()],
         }
-        self._requester.requestJsonAndCheck("PATCH", f"{self.url}/properties/values", input=patch_parameters)
+        self._requester.requestJsonAndCheck("PATCH", f"{self._org_url}/properties/values", input=patch_parameters)
 
     def get_code_security_configs(self, target_type: Opt[str] = NotSet) -> PaginatedList[CodeSecurityConfig]:
         """
@@ -1902,7 +1914,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             contentClass=github.CodeSecurityConfig.CodeSecurityConfig,
             requester=self._requester,
-            firstUrl=f"{self.url}/code-security/configurations",
+            firstUrl=f"{self._org_url}/code-security/configurations",
             firstParams=NotSet.remove_unset_items({"target_type": target_type}),
         )
 
@@ -1965,7 +1977,7 @@ class Organization(CompletableGithubObject):
 
         headers, data = self._requester.requestJsonAndCheck(
             "POST",
-            f"{self.url}/code-security/configurations",
+            f"{self._org_url}/code-security/configurations",
             input=post_parameters,
             headers={"Accept": Consts.repoVisibilityPreview},
         )
@@ -2030,7 +2042,7 @@ class Organization(CompletableGithubObject):
         )
 
         headers, data = self._requester.requestJsonAndCheck(
-            "PATCH", f"{self.url}/code-security/configurations/{id}", input=post_parameters
+            "PATCH", f"{self._org_url}/code-security/configurations/{id}", input=post_parameters
         )
         return github.CodeSecurityConfig.CodeSecurityConfig(self._requester, headers, data)
 
@@ -2041,7 +2053,9 @@ class Organization(CompletableGithubObject):
         :rtype: None`
         """
         assert isinstance(id, int), id
-        headers, data = self._requester.requestJsonAndCheck("DELETE", f"{self.url}/code-security/configurations/{id}")
+        headers, data = self._requester.requestJsonAndCheck(
+            "DELETE", f"{self._org_url}/code-security/configurations/{id}"
+        )
 
     def get_code_security_config(self, id: int) -> CodeSecurityConfig:
         """
@@ -2051,7 +2065,7 @@ class Organization(CompletableGithubObject):
         """
         assert isinstance(id, int), id
 
-        headers, data = self._requester.requestJsonAndCheck("GET", f"{self.url}/code-security/configurations/{id}")
+        headers, data = self._requester.requestJsonAndCheck("GET", f"{self._org_url}/code-security/configurations/{id}")
         return github.CodeSecurityConfig.CodeSecurityConfig(self._requester, headers, data)
 
     def set_default_code_security_config(self, id: int, default_for_new_repos: Opt[str] = NotSet) -> None:
@@ -2062,7 +2076,7 @@ class Organization(CompletableGithubObject):
         assert is_optional(default_for_new_repos, str), default_for_new_repos
         put_parameters = NotSet.remove_unset_items({"default_for_new_repos": default_for_new_repos})
         headers, data = self._requester.requestJsonAndCheck(
-            "PUT", f"{self.url}/code-security/configurations/{id}/defaults", input=put_parameters
+            "PUT", f"{self._org_url}/code-security/configurations/{id}/defaults", input=put_parameters
         )
 
     def get_default_code_security_configs(self) -> PaginatedList[DefaultCodeSecurityConfig]:
@@ -2073,7 +2087,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             contentClass=github.DefaultCodeSecurityConfig.DefaultCodeSecurityConfig,
             requester=self._requester,
-            firstUrl=f"{self.url}/code-security/configurations/defaults",
+            firstUrl=f"{self._org_url}/code-security/configurations/defaults",
             firstParams=None,
         )
 
@@ -2095,7 +2109,7 @@ class Organization(CompletableGithubObject):
 
         headers, data = self._requester.requestJsonAndCheck(
             "POST",
-            f"/orgs/{self.login}/code-security/configurations/{id}/attach",
+            f"{self._org_url}/code-security/configurations/{id}/attach",
             input=post_parameters,
             headers={"Accept": Consts.repoVisibilityPreview},
         )
@@ -2112,7 +2126,7 @@ class Organization(CompletableGithubObject):
         )
         headers, data = self._requester.requestJsonAndCheck(
             "DELETE",
-            f"/orgs/{self.login}/code-security/configurations/detach",
+            f"{self._org_url}/code-security/configurations/detach",
             input=delete_parameters,
             headers={"Accept": Consts.repoVisibilityPreview},
         )
@@ -2131,7 +2145,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             github.CodeSecurityConfigRepository.CodeSecurityConfigRepository,
             self._requester,
-            f"{self.url}/code-security/configurations/{id}/repositories",
+            f"{self._org_url}/code-security/configurations/{id}/repositories",
             url_parameters,
             headers={"Accept": Consts.repoVisibilityPreview},
         )
@@ -2147,7 +2161,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             github.SelfHostedActionsRunner.SelfHostedActionsRunner,
             self._requester,
-            f"{self.url}/actions/runners",
+            f"{self._org_url}/actions/runners",
             url_parameters,
             headers={"Accept": Consts.repoVisibilityPreview},
             list_item="runners",
@@ -2160,7 +2174,7 @@ class Organization(CompletableGithubObject):
         return PaginatedList(
             github.SelfHostedActionsRunnerApplication.SelfHostedActionsRunnerApplication,
             self._requester,
-            f"{self.url}/actions/runners/downloads",
+            f"{self._org_url}/actions/runners/downloads",
         )
 
     def create_self_hosted_runner_jitconfig(
@@ -2179,7 +2193,7 @@ class Organization(CompletableGithubObject):
         )
         headers, data = self._requester.requestJsonAndCheck(
             "POST",
-            f"{self.url}/actions/runners/generate-jitconfig",
+            f"{self._org_url}/actions/runners/generate-jitconfig",
             input=body_parameters,
             headers={"Accept": Consts.repoVisibilityPreview},
         )
@@ -2191,7 +2205,7 @@ class Organization(CompletableGithubObject):
         """
         headers, data = self._requester.requestJsonAndCheck(
             "POST",
-            f"{self.url}/actions/runners/registration-token",
+            f"{self._org_url}/actions/runners/registration-token",
         )
         return github.SelfHostedActionsRunnerToken.SelfHostedActionsRunnerToken(self._requester, headers, data)
 
@@ -2201,7 +2215,7 @@ class Organization(CompletableGithubObject):
         """
         headers, data = self._requester.requestJsonAndCheck(
             "POST",
-            f"{self.url}/actions/runners/remove-token",
+            f"{self._org_url}/actions/runners/remove-token",
         )
         return github.SelfHostedActionsRunnerToken.SelfHostedActionsRunnerToken(self._requester, headers, data)
 
@@ -2211,7 +2225,7 @@ class Organization(CompletableGithubObject):
         """
         headers, data = self._requester.requestJsonAndCheck(
             "GET",
-            f"{self.url}/actions/runners/{runner_id}",
+            f"{self._org_url}/actions/runners/{runner_id}",
         )
         return github.SelfHostedActionsRunner.SelfHostedActionsRunner(self._requester, headers, data)
 
@@ -2221,7 +2235,7 @@ class Organization(CompletableGithubObject):
         """
         headers, data = self._requester.requestJsonAndCheck(
             "DELETE",
-            f"{self.url}/actions/runners/{runner_id}",
+            f"{self._org_url}/actions/runners/{runner_id}",
             headers={"Accept": Consts.mediaType},
         )
 
