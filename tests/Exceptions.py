@@ -41,6 +41,8 @@
 #                                                                              #
 ################################################################################
 
+# mypy: disallow-any-expr
+
 import pickle
 from unittest import mock
 
@@ -50,6 +52,18 @@ from . import Framework
 
 
 class Exceptions(Framework.TestCase):
+    def testCatchTypedException(self) -> None:
+        try:
+            raise github.UnknownObjectException(404, {"message": "Not Found"})
+        except (github.UnknownObjectException, github.RateLimitExceededExceedsMaxWait) as exc:
+            self.assertEqual(exc.status, 404)
+
+    def testCatchBadAttributeException(self) -> None:
+        try:
+            raise github.BadAttributeException("invalid", (str, str), None)
+        except github.BadAttributeException as exc:
+            self.assertIsNone(exc.transformation_exception)
+
     def testInvalidInput(self):
         with self.assertRaises(github.GithubException) as raisedexp:
             self.g.get_user().create_key("Bad key", "xxx")
