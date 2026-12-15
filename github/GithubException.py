@@ -171,11 +171,11 @@ class BadAttributeException(Exception):
 
     def __init__(
         self,
-        actualValue: Any,
+        actualValue: object,
         expectedType: (
-            dict[tuple[type[str], type[str]], type[dict]]
+            dict[tuple[type[str], type[str]], type[dict[object, object]]]
             | tuple[type[str], type[str]]
-            | list[type[dict]]
+            | list[type[dict[object, object]]]
             | list[tuple[type[str], type[str]]]
         ),
         transformationException: Exception | None,

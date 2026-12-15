@@ -58,6 +58,12 @@ class Exceptions(Framework.TestCase):
         except (github.UnknownObjectException, github.RateLimitExceededExceedsMaxWait) as exc:
             self.assertEqual(exc.status, 404)
 
+    def testCatchBadAttributeException(self) -> None:
+        try:
+            raise github.BadAttributeException("invalid", (str, str), None)
+        except github.BadAttributeException as exc:
+            self.assertIsNone(exc.transformation_exception)
+
     def testInvalidInput(self):
         with self.assertRaises(github.GithubException) as raisedexp:
             self.g.get_user().create_key("Bad key", "xxx")
