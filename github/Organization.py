@@ -654,10 +654,22 @@ class Organization(CompletableGithubObject):
         # GitHub reports the url of an organization embedded in another resource
         # (e.g. Repository.organization) as /users/{login}, which is not a valid
         # organization endpoint. Build the canonical organization URL from login.
-        url = self.url
-        if url.startswith("/orgs/"):
+        url = self._url.value
+        if url is not None and url.startswith("/orgs/"):
             return url
-        return f"{self._requester.base_url.rstrip('/')}/orgs/{self.login}"
+        login = self._login.value
+        if login is None:
+            # No organization identity to build the URL from: keep the raw url so
+            # completion still fails the same way as for any object without one.
+            return url
+        return f"{self._requester.base_url.rstrip('/')}/orgs/{login}"
+
+    @property
+    def _complete_url(self) -> str:
+        # Complete and update through the canonical organization endpoint, even
+        # when this organization was embedded in another resource with a
+        # /users/{login} url.
+        return self._org_url
 
     @property
     def url(self) -> str:

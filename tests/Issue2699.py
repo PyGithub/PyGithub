@@ -42,3 +42,21 @@ class Issue2699(Framework.TestCase):
             lambda request: request.url,
             ["/orgs/PyGithub/members", "/orgs/PyGithub/public_members"],
         )
+
+    def testOrganizationCompletionFromRepository(self):
+        with self.replayData("Repository.setUp.txt"):
+            repo = self.g.get_repo("PyGithub/PyGithub")
+
+        org = repo.organization
+        self.assertEqual(org.url, "https://api.github.com/users/PyGithub")
+        self.assertFalse(org.completed)
+
+        with self.replayData("Issue2699.testOrganizationCompletionFromRepository.txt"):
+            with self.captureRequests() as requests:
+                # org-only attribute, absent from the embedded organization payload
+                self.assertTrue(org.two_factor_requirement_enabled)
+                self.assertTrue(org.update())
+
+        self.assertListKeyEqual(requests, lambda request: request.url, ["/orgs/PyGithub", "/orgs/PyGithub"])
+        self.assertTrue(org.completed)
+        self.assertEqual(org.url, "https://api.github.com/orgs/PyGithub")

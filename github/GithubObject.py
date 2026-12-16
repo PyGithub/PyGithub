@@ -737,13 +737,24 @@ class CompletableGithubObject(GithubObject, ABC):
             self._complete()
 
     def _complete(self, parameters: dict[str, Any] | None = None) -> None:
-        if self._url.value is None:
+        url = self._complete_url
+        if url is None:
             raise IncompletableObject(400, message="Cannot complete object as it contains no URL")
         headers, data = self._requester.requestJsonAndCheck(
-            "GET", self._url.value, parameters=parameters, headers=self.__completeHeaders
+            "GET", url, parameters=parameters, headers=self.__completeHeaders
         )
         self._storeAndUseAttributes(headers, data)
         self._set_complete()
+
+    @property
+    def _complete_url(self) -> str:
+        """
+        The URL used to complete or update this object.
+
+        Objects whose ``url`` is not the canonical endpoint for the object
+        itself override this.
+        """
+        return self._url.value
 
     def _set_complete(self) -> None:
         self.__completed = True
@@ -771,7 +782,7 @@ class CompletableGithubObject(GithubObject, ABC):
             conditionalRequestHeader.update(additional_headers)
 
         status, responseHeaders, output = self._requester.requestJson(
-            "GET", self._url.value, parameters=parameters, headers=conditionalRequestHeader
+            "GET", self._complete_url, parameters=parameters, headers=conditionalRequestHeader
         )
         if status == 304:
             return False
