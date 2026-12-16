@@ -74,6 +74,14 @@ g.close()
 
 More information can be found on the [PyGitHub documentation site.](https://pygithub.readthedocs.io/en/stable/introduction.html)
 
+## Versioning
+
+PyGithub does not follow [Semantic Versioning]. Minor releases (`X.Y.0`) can introduce breaking changes alongside new features and improvements, while patch releases (`X.Y.Z`) are intended for bug fixes. Check the [change log] and [GitHub releases] for breaking changes before upgrading, and pin your dependency version if you want to avoid unexpected breaking changes.
+
+[Semantic Versioning]: https://semver.org/
+[change log]: https://pygithub.readthedocs.io/en/stable/changes.html
+[GitHub releases]: https://github.com/PyGithub/PyGithub/releases
+
 ## Development
 
 ### Contributing
