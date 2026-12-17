@@ -46,7 +46,6 @@ from typing import TYPE_CHECKING, Any
 
 import github.EnterpriseConsumedLicenses
 import github.Requester
-from github.compat import deprecated
 from github.GithubObject import Attribute, NonCompletableGithubObject, NotSet, is_defined, is_undefined
 
 if TYPE_CHECKING:
@@ -94,12 +93,6 @@ class Enterprise(NonCompletableGithubObject):
     @property
     def description(self) -> str:
         return self._description.value
-
-    @property
-    @deprecated("Use slug instead")
-    def enterprise(self) -> str:
-        # alias for slug
-        return self._slug.value
 
     @property
     def html_url(self) -> str:
