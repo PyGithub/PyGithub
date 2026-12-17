@@ -68,7 +68,6 @@ from typing import TYPE_CHECKING, Any, BinaryIO
 
 import github.GitReleaseAsset
 import github.NamedUser
-from github.compat import deprecated
 from github.GithubObject import Attribute, CompletableGithubObject, NotSet, Opt, is_optional
 from github.PaginatedList import PaginatedList
 

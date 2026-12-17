@@ -63,7 +63,6 @@
 from __future__ import annotations
 
 import urllib.parse
-import warnings
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -84,7 +83,6 @@ import github.Repository
 import github.SubIssueSummary
 import github.TimelineEvent
 from github import Consts
-from github.compat import deprecated
 from github.GithubObject import (
     Attribute,
     CompletableGithubObject,

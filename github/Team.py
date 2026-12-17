@@ -77,7 +77,6 @@ import github.Permissions
 import github.Repository
 import github.TeamDiscussion
 from github import Consts
-from github.compat import deprecated
 from github.GithubException import UnknownObjectException
 from github.GithubObject import Attribute, CompletableGithubObject, NotSet, Opt, method_returns
 

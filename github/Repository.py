@@ -259,7 +259,6 @@ import github.Workflow
 import github.WorkflowJob
 import github.WorkflowRun
 from github import Consts
-from github.compat import deprecated
 from github.GithubObject import (
     Attribute,
     CompletableGithubObject,

@@ -44,7 +44,6 @@ import github.Deployment
 import github.GithubApp
 import github.GithubObject
 import github.PullRequest
-from github.compat import deprecated
 from github.GithubObject import (
     Attribute,
     CompletableGithubObject,

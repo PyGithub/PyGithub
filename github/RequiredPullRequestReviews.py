@@ -51,7 +51,6 @@ from typing import TYPE_CHECKING, Any
 import github.GithubApp
 import github.NamedUser
 import github.Team
-from github.compat import deprecated
 from github.GithubObject import Attribute, CompletableGithubObject, NonCompletableGithubObject, NotSet
 
 if TYPE_CHECKING:
