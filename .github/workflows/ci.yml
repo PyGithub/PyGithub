@@ -168,6 +168,8 @@ jobs:
           echo "generating base and head async code..."
           wait
 
+          # diff output and bash patterns below operate on bytes
+          export LC_ALL=C
           echo "::group::"
           diff -r base/async/ head/async/ | while IFS= read -r line
           do
@@ -178,9 +180,16 @@ jobs:
               filename="${filename/#*base\/async\//}"
               filename="${filename/#*head\/async\//}"
               filename="${filename/: //}"
+              # runner unescapes %0A etc. in the group title
+              filename="${filename//%/%25}"
               echo "::group::$filename"
             fi
-            echo "$line"
+            # $line is controlled by the PR and must not be interpreted as a workflow command:
+            # mask control and non-ASCII characters (the runner splits lines at \r and ignores invisible characters),
+            # break up ##[ (detected anywhere in a line); diff lines never start with ::
+            line="${line//[^[:print:][:blank:]]/?}"
+            line="${line//"##["/"#\\#["}"
+            printf '%s\n' "$line"
           done || true
           echo "::endgroup::"
 
