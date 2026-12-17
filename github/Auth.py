@@ -9,6 +9,7 @@
 # Copyright 2024 Jonathan Kliem <jonathan.kliem@gmail.com>                     #
 # Copyright 2025 Enrico Minack <github@enrico.minack.dev>                      #
 # Copyright 2025 Soubhik Kumar Mitra <59209034+x612skm@users.noreply.github.com>#
+# Copyright 2026 Hugo van Kemenade <1324225+hugovk@users.noreply.github.com>   #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -34,21 +35,20 @@ import abc
 import base64
 import time
 from abc import ABC
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
-from typing import TYPE_CHECKING, Callable, Union
-
-import jwt
-from requests import utils
+from typing import TYPE_CHECKING
 
 from github import Consts
 from github.InstallationAuthorization import InstallationAuthorization
 from github.Requester import Requester, WithRequester
+from github.requestlib import utils
 
 if TYPE_CHECKING:
     from github.GithubIntegration import GithubIntegration
 
-PrivateKeyGenerator = Callable[[], Union[str, bytes]]
-DictSignFunction = Callable[[dict], Union[str, bytes]]
+PrivateKeyGenerator = Callable[[], str | bytes]
+DictSignFunction = Callable[[dict], str | bytes]
 
 # For App authentication, time remaining before token expiration to request a new one
 ACCESS_TOKEN_REFRESH_THRESHOLD_SECONDS = 20
@@ -199,6 +199,12 @@ class JwtSigner:
             private_key = self._private_key_or_func()
         else:
             private_key = self._private_key_or_func
+
+        try:
+            import jwt
+        except ImportError as e:
+            raise ImportError("Signing JWTs with a private key requires PyJWT, install PyGithub[jwt]") from e
+
         return jwt.encode(payload, key=private_key, algorithm=self._jwt_algorithm)
 
 
@@ -207,6 +213,8 @@ class AppAuth(JWT):
     This class is used to authenticate as a GitHub App.
 
     https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app
+
+    :param app_id: The GitHub App's client ID (recommended) or numeric app ID, used as the JWT issuer.
 
     """
 

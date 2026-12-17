@@ -50,10 +50,9 @@ from tempfile import NamedTemporaryFile
 from unittest import mock
 from unittest.mock import Mock
 
-import jwt
-
 import github
 from github.Auth import Auth, Login
+from github.requestlib import netrc_auth_utils
 
 from . import Framework
 from .GithubIntegration import APP_ID, PRIVATE_KEY, PUBLIC_KEY
@@ -92,6 +91,7 @@ class Authentication(Framework.BasicTestCase):
             "auth=github.Auth.AppAuthToken(...) instead",
         )
 
+    @Framework.requires_jwt
     def testAppAuthentication(self):
         with self.assertWarns(DeprecationWarning) as warning:
             app_auth = github.AppAuthentication(
@@ -122,10 +122,26 @@ class Authentication(Framework.BasicTestCase):
         g = github.Github(auth=self.jwt)
         self.assertEqual(g.get_user("jacquev6").name, "Vincent Jacques")
 
+    @Framework.requires_jwt
     def testAppAuthAuthentication(self):
         # test data copied from testAppAuthentication to test parity
         g = github.Github(auth=self.app_auth.get_installation_auth(29782936))
-        self.assertEqual(g.get_user("ammarmallik").name, "Ammar Akbar")
+        user = g.get_user("ammarmallik")
+        self.assertEqual(user.name, "Ammar Akbar")
+
+        # any GithubObject provides the rate limit of its response
+        self.assertEqual(user.rate_limit.resource, "core")
+        self.assertEqual(user.rate_limit.remaining, 57)
+
+        # any GithubObject provides the current rate limit
+        self.assertEqual(user.current_rate_limits.resources.core.remaining, 57)
+
+        # rate limit overview reflects the recorded response headers
+        core = g.requester.current_rate_limits.resources.core
+        self.assertEqual(core.limit, 60)
+        self.assertEqual(core.remaining, 57)
+        self.assertEqual(core.used, 3)
+        self.assertEqual(core.reset, datetime(2022, 10, 25, 2, 56, 23, tzinfo=timezone.utc))
 
     def assert_requester_args(self, g, expected_requester):
         expected_args = expected_requester.kwargs
@@ -177,10 +193,13 @@ class Authentication(Framework.BasicTestCase):
 
         self.assert_requester_args(gi.get_github_for_installation(29782936), gi._GithubIntegration__requester)
 
+    @Framework.requires_jwt
     def testAppInstallationAuthAuthentication(self):
         # test data copied from testAppAuthentication to test parity
         installation_auth = github.Auth.AppInstallationAuth(self.app_auth, 29782936)
-        g = github.Github(auth=installation_auth)
+        g = github.Github(
+            auth=installation_auth, lazy=False, seconds_between_requests=None, seconds_between_writes=None
+        )
 
         # token expires 2024-11-25 01:00:02
         token = installation_auth.token
@@ -266,6 +285,7 @@ class Authentication(Framework.BasicTestCase):
         self.assertEqual(user.login, "EnricoMi")
 
     def testNetrcAuth(self):
+        netrc_auth_utils.cache_clear()
         with NamedTemporaryFile("wt", delete=False) as tmp:
             # write temporary netrc file
             tmp.write("machine api.github.com\n")
@@ -283,6 +303,7 @@ class Authentication(Framework.BasicTestCase):
             self.assertEqual(auth.token_type, "Basic")
 
     def testNetrcAuthFails(self):
+        netrc_auth_utils.cache_clear()
         # provide an empty netrc file to make sure this test does not find one
         with NamedTemporaryFile("wt", delete=False) as tmp:
             tmp.close()
@@ -292,23 +313,31 @@ class Authentication(Framework.BasicTestCase):
                     github.Github(auth=auth)
                 self.assertEqual(exc.exception.args, ("Could not get credentials from netrc for host api.github.com",))
 
+    @Framework.requires_jwt
     def testCreateJWT(self):
-        auth = github.Auth.AppAuth(APP_ID, PRIVATE_KEY)
+        for app_id in (APP_ID, "Iv1.0123456789abcdef"):
+            with self.subTest(app_id=app_id):
+                import jwt
 
-        with mock.patch("github.Auth.time") as t:
-            t.time = mock.Mock(return_value=1550055331.7435968)
-            token = auth.create_jwt()
+                auth = github.Auth.AppAuth(app_id=app_id, private_key=PRIVATE_KEY)
 
-        payload = jwt.decode(
-            token,
-            key=PUBLIC_KEY,
-            algorithms=["RS256"],
-            options={"verify_exp": False},
-            issuer=str(APP_ID),
-        )
-        self.assertDictEqual(payload, {"iat": 1550055271, "exp": 1550055631, "iss": str(APP_ID)})
+                with mock.patch("github.Auth.time") as t:
+                    t.time = mock.Mock(return_value=1550055331.7435968)
+                    token = auth.create_jwt()
 
+                payload = jwt.decode(
+                    token,
+                    key=PUBLIC_KEY,
+                    algorithms=["RS256"],
+                    options={"verify_exp": False},
+                    issuer=str(app_id),
+                )
+                self.assertDictEqual(payload, {"iat": 1550055271, "exp": 1550055631, "iss": str(app_id)})
+
+    @Framework.requires_jwt
     def testCreateJWTWithExpiration(self):
+        import jwt
+
         auth = github.Auth.AppAuth(APP_ID, PRIVATE_KEY, jwt_expiry=120, jwt_issued_at=-30)
 
         with mock.patch("github.Auth.time") as t:
@@ -323,6 +352,29 @@ class Authentication(Framework.BasicTestCase):
             issuer=str(APP_ID),
         )
         self.assertDictEqual(payload, {"iat": 1550055301, "exp": 1550055391, "iss": str(APP_ID)})
+
+    @Framework.requires_no_jwt
+    def testCreateJWTWithoutPyJWT(self):
+        auth = github.Auth.AppAuth(APP_ID, PRIVATE_KEY)
+        with self.assertRaisesRegex(ImportError, "PyGithub\\[jwt\\]"):
+            auth.create_jwt()
+
+    def testCreateJWTWithSignFunc(self):
+        # a custom sign function does not require PyJWT
+        signed_payloads = []
+
+        def sign_func(payload: dict) -> str:
+            signed_payloads.append(payload)
+            return "signed-jwt"
+
+        auth = github.Auth.AppAuth(APP_ID, sign_func=sign_func)
+
+        with mock.patch("github.Auth.time") as t:
+            t.time = mock.Mock(return_value=1550055331.7435968)
+            token = auth.create_jwt()
+
+        self.assertEqual(token, "signed-jwt")
+        self.assertListEqual(signed_payloads, [{"iat": 1550055271, "exp": 1550055631, "iss": str(APP_ID)}])
 
     def testUserAgent(self):
         g = github.Github(user_agent="PyGithubTester")

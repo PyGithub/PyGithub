@@ -45,7 +45,7 @@ Get list of code scanning alerts
     >>> for alert in codescan_alerts:
     ...     print(alert.number, alert.created_at, alert.dismissed_at)
     ...     print("  ", alert.tool.name, alert.tool.version, alert.tool.guid)
-    ...     print("  ", alert.rule.name alert.rule.security_severity_level alert.rule.severity)
+    ...     print("  ", alert.rule.name, alert.rule.security_severity_level, alert.rule.severity)
     ...     print("    ", alert.rule.description)
     ...     print("  ", alert.most_recent_instance.ref, alert.most_recent_instance.state)
     ...     print("    ", alert.most_recent_instance.location)
@@ -59,6 +59,22 @@ Get list of code scanning alerts
         src/secrets/rats.py @ l42:c13-l42:c69
         Sensitive data (password) is used in a hashing algorithm (SHA1) that is insecure⤶
         for password hashing, since it is not a computationally expensive hash function.
+
+Read an annotated tag's message
+-------------------------------
+
+Look up the tag reference by name, then pass the SHA of the tag object to
+``get_git_tag()``. A lightweight tag points directly to its target and has
+no tag message.
+
+.. code-block:: python
+
+    >>> repo = g.get_repo("PyGithub/PyGithub")
+    >>> ref = repo.get_git_ref("tags/v2.1.0.post0")
+    >>> ref.object.type
+    'tag'
+    >>> print(repo.get_git_tag(ref.object.sha).message.rstrip())
+    Releasing v2.1.0 after release pipeline fix
 
 Get all the labels of the repository
 ------------------------------------
@@ -160,6 +176,38 @@ Delete a file in the repository
     >>> contents = repo.get_contents("test.txt", ref="test")
     >>> repo.delete_file(contents.path, "remove test", contents.sha, branch="test")
     {'commit': Commit(sha="0f40b0b4f31f62454f1758d7e6b384795e48fd96"), 'content': NotSet}
+
+Upload multiple files in a single commit
+----------------------------------------
+
+``create_file``/``update_file`` each create their own commit, so they are not
+suitable when several files need to change together atomically. Use the
+lower-level Git Data API (blobs, trees and commits) instead:
+
+.. code-block:: python
+
+    from github import InputGitTreeElement
+
+    repo = g.get_repo("me/my-repo")
+    branch = "main"
+
+    files_to_commit = {
+        "path/to/file_one.txt": "content of file one",
+        "path/to/file_two.txt": "content of file two",
+    }
+
+    ref = repo.get_git_ref(f"heads/{branch}")
+    base_tree = repo.get_git_tree(ref.object.sha)
+
+    element_list = [
+        InputGitTreeElement(path=path, mode="100644", type="blob", content=content)
+        for path, content in files_to_commit.items()
+    ]
+
+    tree = repo.create_git_tree(element_list, base_tree)
+    parent = repo.get_git_commit(ref.object.sha)
+    commit = repo.create_git_commit("Add multiple files in one commit", tree, [parent])
+    ref.edit(commit.sha)
 
 Get the top 10 referrers over the last 14 days
 ----------------------------------------------

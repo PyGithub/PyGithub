@@ -17,6 +17,7 @@
 # Copyright 2024 Enrico Minack <github@enrico.minack.dev>                      #
 # Copyright 2024 Min RK <benjaminrk@gmail.com>                                 #
 # Copyright 2025 Enrico Minack <github@enrico.minack.dev>                      #
+# Copyright 2026 Enrico Minack <github@enrico.minack.dev>                      #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -40,11 +41,10 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from urllib3.exceptions import InsecureRequestWarning
-
 import github
 from github import Consts
-from github.Auth import AppAuth, AppInstallationAuth
+from github.Auth import AppAuth, AppInstallationAuth, AppUserAuth, Token
+from github.requestlib import urllib3
 
 from . import Framework, GithubIntegration
 
@@ -59,6 +59,7 @@ class Installation(Framework.BasicTestCase):
         self.installations = list(self.integration.get_installations())
         self.installation = self.installations[0]
 
+    @Framework.requires_jwt
     def testAttributes(self):
         self.assertEqual(
             self.installation.access_tokens_url, "https://api.github.com/app/installations/36541767/access_tokens"
@@ -87,15 +88,79 @@ class Installation(Framework.BasicTestCase):
         self.assertEqual(self.installation.target_type, "User")
         self.assertEqual(self.installation.updated_at, datetime(2023, 6, 8, 7, 38, 12, tzinfo=timezone.utc))
 
+    @Framework.requires_jwt
     def testGetRepos(self):
         repos = list(self.installation.get_repos())
         self.assertEqual(len(repos), 2)
         self.assertListEqual([repo.full_name for repo in repos], ["EnricoMi/sandbox", "EnricoMi/python"])
 
+    def __testGetReposWithAppUserAuth(self, base_url: str, expected_urls: list[str]):
+        auth = AppUserAuth("client_id", "client_secret", "user_token")
+        with self.captureRequests() as requests:
+            with github.Github(
+                auth=auth,
+                base_url=base_url,
+                per_page=1,
+                api_version="2022-11-28",
+                seconds_between_requests=None,
+            ) as gh:
+                installation = gh.get_user().get_installations()[0]
+                repositories = installation.get_repos()
+                self.assertIs(installation.requester.auth, auth)
+                self.assertEqual(installation.repositories_url, f"{base_url}/installation/repositories")
+                self.assertListKeyEqual(repositories, lambda repo: repo.full_name, ["owner/first", "owner/second"])
+                self.assertEqual(repositories.totalCount, 2)
+
+        self.assertListKeyEqual(requests, lambda request: request.url, expected_urls)
+        self.assertListKeyEqual(
+            requests,
+            lambda request: request.request_headers["Authorization"],
+            ["bearer user_token"] * 3,
+        )
+
+    @Framework.requires_jwt
+    def testGetReposWithAppUserAuthApiGithub(self):
+        self.__testGetReposWithAppUserAuth(
+            "https://api.github.com",
+            [
+                "/user/installations?per_page=1",
+                "/user/installations/123456/repositories?per_page=1",
+                "/user/installations/123456/repositories?page=2&per_page=1",
+            ],
+        )
+
+    @Framework.requires_jwt
+    def testGetReposWithAppUserAuthEnterprise(self):
+        self.__testGetReposWithAppUserAuth(
+            "https://github.example:8443/api/v3",
+            [
+                "/api/v3/user/installations?per_page=1",
+                "/api/v3/user/installations/123456/repositories?per_page=1",
+                "/api/v3/user/installations/123456/repositories?page=2&per_page=1",
+            ],
+        )
+
+    @Framework.requires_jwt
+    def testGetReposWithTokenAuth(self):
+        with self.captureRequests() as requests:
+            with github.Github(auth=Token("installation_token"), api_version="2022-11-28") as client:
+                installation = github.Installation.Installation(client.requester, {}, {"id": 123456})
+                repositories = installation.get_repos()
+                self.assertListKeyEqual(repositories, lambda repo: repo.full_name, [])
+                self.assertEqual(repositories.totalCount, 0)
+
+        self.assertListKeyEqual(requests, lambda request: request.url, ["/installation/repositories"])
+        self.assertListKeyEqual(
+            requests,
+            lambda request: request.request_headers["Authorization"],
+            ["token installation_token"],
+        )
+
+    @Framework.requires_jwt
     def testGetGithubForInstallation(self):
         # with verify=False, urllib3.connectionpool rightly may issue an InsecureRequestWarning
         # we ignore InsecureRequestWarning from urllib3.connectionpool
-        with self.ignoreWarning(category=InsecureRequestWarning, module="urllib3.connectionpool"):
+        with self.ignoreWarning(category=urllib3.exceptions.InsecureRequestWarning, module="urllib3.connectionpool"):
             kwargs = dict(
                 auth=AppAuth(319953, GithubIntegration.PRIVATE_KEY),
                 # http protocol used to deviate from default base url, recording data might require https
@@ -111,13 +176,14 @@ class Installation(Framework.BasicTestCase):
                 # v3: this should not be the default value, so if this has been changed in v3,
                 # change it here is well
                 lazy=True,
+                api_version="version",
             )
 
             # assert kwargs consists of ALL requester constructor arguments
             self.assertEqual(kwargs.keys(), github.Requester.Requester.__init__.__annotations__.keys())
 
-            self.integration = github.GithubIntegration(**kwargs)
-            installations = list(self.integration.get_installations())
+            integration = github.GithubIntegration(**kwargs)
+            installations = list(integration.get_installations())
             installation = installations[0]
 
             g = installation.get_github_for_installation()
@@ -130,8 +196,10 @@ class Installation(Framework.BasicTestCase):
             self.assertDictEqual(kwargs, actual)
 
             repo = g.get_repo("PyGithub/PyGithub")
+            self.assertEqual(repo.id, 3544490)
             self.assertEqual(repo.full_name, "PyGithub/PyGithub")
 
+    @Framework.requires_jwt
     def testRequester(self):
         self.assertEqual(len(self.installations), 1)
         installation = self.installations[0]

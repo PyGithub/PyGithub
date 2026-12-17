@@ -4,6 +4,280 @@ Change log
 Stable versions
 ~~~~~~~~~~~~~~~
 
+Version 2.11.0 (December 4, 2026)
+---------------------------------
+
+New Features
+^^^^^^^^^^^^
+* Add deployment branch policies to ``Environment`` (`#3612 <https://github.com/PyGithub/PyGithub/pull/3612>`_) (`7018416a <https://github.com/PyGithub/PyGithub/commit/7018416a>`_)
+* Add support for branch rulesets (`#3617 <https://github.com/PyGithub/PyGithub/pull/3617>`_) (`96b78d6c <https://github.com/PyGithub/PyGithub/commit/96b78d6c>`_)
+* Allow iterating ``PaginatedList`` by pages (`#3603 <https://github.com/PyGithub/PyGithub/pull/3603>`_) (`093a048c <https://github.com/PyGithub/PyGithub/commit/093a048c>`_)
+* Add ``Organization.get_failed_invitations`` (`#3608 <https://github.com/PyGithub/PyGithub/pull/3608>`_) (`c1afa414 <https://github.com/PyGithub/PyGithub/commit/c1afa414>`_)
+* Add ``Issue.transfer`` to move an issue to another repository (`#3631 <https://github.com/PyGithub/PyGithub/pull/3631>`_) (`25e2c857 <https://github.com/PyGithub/PyGithub/commit/25e2c857>`_)
+* Add ``Repository.get_actions_permissions`` and ``ActionsRepositoryPermissions.edit`` (`#3583 <https://github.com/PyGithub/PyGithub/pull/3583>`_) (`e2c7cb8f <https://github.com/PyGithub/PyGithub/commit/e2c7cb8f>`_)
+
+Improvements
+^^^^^^^^^^^^
+* Apply schema to ``SecretScanAlert`` (`#3573 <https://github.com/PyGithub/PyGithub/pull/3573>`_) (`9152817c <https://github.com/PyGithub/PyGithub/commit/9152817c>`_)
+* Respect application logging configuration by default (`#3572 <https://github.com/PyGithub/PyGithub/pull/3572>`_) (`fa13116b <https://github.com/PyGithub/PyGithub/commit/fa13116b>`_)
+* Update classes using OpenAPI spec (`#3606 <https://github.com/PyGithub/PyGithub/pull/3606>`_) (`33fdcf50 <https://github.com/PyGithub/PyGithub/commit/33fdcf50>`_)
+* Rework rate limit support (`#3602 <https://github.com/PyGithub/PyGithub/pull/3602>`_) (`0234f6a2 <https://github.com/PyGithub/PyGithub/commit/0234f6a2>`_)
+* Add rate limit information to ``PaginatedList`` pages (`#3605 <https://github.com/PyGithub/PyGithub/pull/3605>`_) (`1f7200fb <https://github.com/PyGithub/PyGithub/commit/1f7200fb>`_)
+* Derive ``Commit.repository`` from the commit url (`#3599 <https://github.com/PyGithub/PyGithub/pull/3599>`_) (`bfc11113 <https://github.com/PyGithub/PyGithub/commit/bfc11113>`_)
+* Updating pyproject.toml (`#3623 <https://github.com/PyGithub/PyGithub/pull/3623>`_) (`b9965d57 <https://github.com/PyGithub/PyGithub/commit/b9965d57>`_)
+* Fix ``creator`` type hint in ``Repository.get_issues`` (`#3598 <https://github.com/PyGithub/PyGithub/pull/3598>`_) (`d2d9f3bc <https://github.com/PyGithub/PyGithub/commit/d2d9f3bc>`_)
+* Fetch ``Github.oauth_scopes`` on access when the scopes are not known yet (`#3633 <https://github.com/PyGithub/PyGithub/pull/3633>`_) (`9d8f71b0 <https://github.com/PyGithub/PyGithub/commit/9d8f71b0>`_)
+* Reject a zero step slice in ``PaginatedList`` (`#3597 <https://github.com/PyGithub/PyGithub/pull/3597>`_) (`dc1e5bd8 <https://github.com/PyGithub/PyGithub/commit/dc1e5bd8>`_)
+
+Bug Fixes
+^^^^^^^^^
+* Remove commit ref support from ``Workflow.create_dispatch`` (`#2931 <https://github.com/PyGithub/PyGithub/pull/2931>`_) (`ba2fe8c2 <https://github.com/PyGithub/PyGithub/commit/ba2fe8c2>`_)
+* Fix listing installation repositories with user authentication (`#3571 <https://github.com/PyGithub/PyGithub/pull/3571>`_) (`d48832d9 <https://github.com/PyGithub/PyGithub/commit/d48832d9>`_)
+* Fix ``openapi.py`` and ``sort_class.py`` for ``_useAttributes`` with custom if statements (`#3619 <https://github.com/PyGithub/PyGithub/pull/3619>`_) (`2532d921 <https://github.com/PyGithub/PyGithub/commit/2532d921>`_)
+* Keep query string when following 301 redirects (`#3600 <https://github.com/PyGithub/PyGithub/pull/3600>`_) (`0cff3637 <https://github.com/PyGithub/PyGithub/commit/0cff3637>`_)
+* Allow Enterprise release asset download redirects to ``/storage/releases/`` (`#3629 <https://github.com/PyGithub/PyGithub/pull/3629>`_) (`a9de17ea <https://github.com/PyGithub/PyGithub/commit/a9de17ea>`_)
+* Allow updating hooks without resending configuration (`#3630 <https://github.com/PyGithub/PyGithub/pull/3630>`_) (`de8f541d <https://github.com/PyGithub/PyGithub/commit/de8f541d>`_)
+* Fix ``PaginatedList.total_count`` for custom ``toal_count_item`` (`#3648 <https://github.com/PyGithub/PyGithub/pull/3648>`_) (`8f48b11d <https://github.com/PyGithub/PyGithub/commit/8f48b11d>`_)
+
+Maintenance
+^^^^^^^^^^^
+* Generate a GraphQL API reference from method annotations (`#3585 <https://github.com/PyGithub/PyGithub/pull/3585>`_) (`b0e2aa0e <https://github.com/PyGithub/PyGithub/commit/b0e2aa0e>`_)
+* Replace ``black``, ``pyupgrade``, and ``docformatter`` with ``ruff`` (`#3592 <https://github.com/PyGithub/PyGithub/pull/3592>`_) (`55487bc3 <https://github.com/PyGithub/PyGithub/commit/55487bc3>`_)
+* Add ruff reformat commit to .git-blame-ignore-revs (`#3593 <https://github.com/PyGithub/PyGithub/pull/3593>`_) (`8a1a3ed5 <https://github.com/PyGithub/PyGithub/commit/8a1a3ed5>`_)
+* Fix logging tests (`#3594 <https://github.com/PyGithub/PyGithub/pull/3594>`_) (`5aeb4391 <https://github.com/PyGithub/PyGithub/commit/5aeb4391>`_)
+* Replace responses with vcrpy (`#3563 <https://github.com/PyGithub/PyGithub/pull/3563>`_) (`9f94bd41 <https://github.com/PyGithub/PyGithub/commit/9f94bd41>`_)
+* Restrict workflow permissions (`#3611 <https://github.com/PyGithub/PyGithub/pull/3611>`_) (`bebb2aef <https://github.com/PyGithub/PyGithub/commit/bebb2aef>`_)
+* Fix syntax error in code scanning alert example (`#3607 <https://github.com/PyGithub/PyGithub/pull/3607>`_) (`f4c3a0c9 <https://github.com/PyGithub/PyGithub/commit/f4c3a0c9>`_)
+* Clarify that Repository.get_commit accepts any ref (`#3609 <https://github.com/PyGithub/PyGithub/pull/3609>`_) (`96e66d8f <https://github.com/PyGithub/PyGithub/commit/96e66d8f>`_)
+* Document refreshing cached objects with update (`#3596 <https://github.com/PyGithub/PyGithub/pull/3596>`_) (`23b259de <https://github.com/PyGithub/PyGithub/commit/23b259de>`_)
+* Pin tox below 4.67.14 in CI (`#3620 <https://github.com/PyGithub/PyGithub/pull/3620>`_) (`f1cb085c <https://github.com/PyGithub/PyGithub/commit/f1cb085c>`_)
+* Test built whl package in CI (`#3624 <https://github.com/PyGithub/PyGithub/pull/3624>`_) (`c93b5cfb <https://github.com/PyGithub/PyGithub/commit/c93b5cfb>`_)
+* Document GitHub App client IDs for AppAuth (`#3637 <https://github.com/PyGithub/PyGithub/pull/3637>`_) (`e0025318 <https://github.com/PyGithub/PyGithub/commit/e0025318>`_)
+* Show how to read an annotated tag message (`#3643 <https://github.com/PyGithub/PyGithub/pull/3643>`_) (`8f345fea <https://github.com/PyGithub/PyGithub/commit/8f345fea>`_)
+* Clarify which object cancels an organization invitation (`#3645 <https://github.com/PyGithub/PyGithub/pull/3645>`_) (`afdd9d8d <https://github.com/PyGithub/PyGithub/commit/afdd9d8d>`_)
+* Obfuscate OpenAPI test diff line context (`#3647 <https://github.com/PyGithub/PyGithub/pull/3647>`_) (`1ba6126e <https://github.com/PyGithub/PyGithub/commit/1ba6126e>`_)
+* Add OpenAPI script tests around anyof (`#3613 <https://github.com/PyGithub/PyGithub/pull/3613>`_) (`89dc95be <https://github.com/PyGithub/PyGithub/commit/89dc95be>`_)
+* Fixing rst and md formatting issues (`#3622 <https://github.com/PyGithub/PyGithub/pull/3622>`_) (`b8e19e55 <https://github.com/PyGithub/PyGithub/commit/b8e19e55>`_)
+* Fix VCR replay matching (`#3646 <https://github.com/PyGithub/PyGithub/pull/3646>`_) (`85c649b7 <https://github.com/PyGithub/PyGithub/commit/85c649b7>`_)
+* Add ``noRecord()`` to reuse replay data when recording (`#3618 <https://github.com/PyGithub/PyGithub/pull/3618>`_) (`4f73210f <https://github.com/PyGithub/PyGithub/commit/4f73210f>`_)
+
+Version 2.10.0 (August 20, 2026)
+--------------------------------
+
+Notable changes
+^^^^^^^^^^^^^^^
+
+Drop Python 3.9 support due to End-of-Life
+""""""""""""""""""""""""""""""""""""""""""
+Python 3.9 reached its end-of-life October 31, 2025. Support has been removed with this release.
+
+New Features
+^^^^^^^^^^^^
+* Allow to specify the Github API version (`#3480 <https://github.com/PyGithub/PyGithub/pull/3480>`_) (`546b0ee7e <https://github.com/PyGithub/PyGithub/commit/546b0ee7e>`_)
+* Add issue dependency endpoints (`#3477 <https://github.com/PyGithub/PyGithub/pull/3477>`_) (`b0ee6e0c7 <https://github.com/PyGithub/PyGithub/commit/b0ee6e0c7>`_)
+
+Improvements
+^^^^^^^^^^^^
+* Add ``incomplete_results`` property to ``PaginatedList`` (`#3396 <https://github.com/PyGithub/PyGithub/pull/3396>`_) (`7806e7dcc <https://github.com/PyGithub/PyGithub/commit/7806e7dcc>`_)
+* Add ``WorkflowRun.get_attempt`` and ``Repository.get_workflow_job`` functions (`#3401 <https://github.com/PyGithub/PyGithub/pull/3401>`_) (`fdf9ed869 <https://github.com/PyGithub/PyGithub/commit/fdf9ed869>`_)
+* Add support for ``head_repo`` when creating pull request (`#3479 <https://github.com/PyGithub/PyGithub/pull/3479>`_) (`8ddfd6b11 <https://github.com/PyGithub/PyGithub/commit/8ddfd6b11>`_)
+* Add ``max_rate_limit_wait`` to ``GithubRetry`` to cap rate limit backoff (`#3540 <https://github.com/PyGithub/PyGithub/pull/3540>`_) (`8b50a098f <https://github.com/PyGithub/PyGithub/commit/8b50a098f>`_)
+* Add ``return_run_details`` parameter to ``Workflow.create_dispatch`` (`#3471 <https://github.com/PyGithub/PyGithub/pull/3471>`_) (`162ce9d0e <https://github.com/PyGithub/PyGithub/commit/162ce9d0e>`_)
+* Update ``SecurityAndAnalysis`` (`#3503 <https://github.com/PyGithub/PyGithub/pull/3503>`_) (`9674c5799 <https://github.com/PyGithub/PyGithub/commit/9674c5799>`_)
+
+Bug Fixes
+^^^^^^^^^
+* Fix duplicated URL in ``OrganizationVariable.edit()`` and ``OrganizationSecret.edit()`` (`#3472 <https://github.com/PyGithub/PyGithub/pull/3472>`_) (`a2e76eb8e <https://github.com/PyGithub/PyGithub/commit/a2e76eb8e>`_)
+* Fix ``GithubException.__str__`` decoding bytes data (`#3494 <https://github.com/PyGithub/PyGithub/pull/3494>`_) (`7a3b22ed6 <https://github.com/PyGithub/PyGithub/commit/7a3b22ed6>`_)
+* Fixing ``OrganizationVariable.value`` by properly using base class (`#3507 <https://github.com/PyGithub/PyGithub/pull/3507>`_) (`39a7464ff <https://github.com/PyGithub/PyGithub/commit/39a7464ff>`_)
+* Parse only the query string for ``PaginatedList.totalCount`` (`#3518 <https://github.com/PyGithub/PyGithub/pull/3518>`_) (`645d2a2e8 <https://github.com/PyGithub/PyGithub/commit/645d2a2e8>`_)
+* Encode boolean query parameters as lowercase (`#3516 <https://github.com/PyGithub/PyGithub/pull/3516>`_) (`f4e29299e <https://github.com/PyGithub/PyGithub/commit/f4e29299e>`_)
+* Fix doubled slash in request path for ``base_url`` with trailing slash (`#3537 <https://github.com/PyGithub/PyGithub/pull/3537>`_) (`c15572f23 <https://github.com/PyGithub/PyGithub/commit/c15572f23>`_)
+* Fix ``WorkflowRun`` schema suggestion (`#3559 <https://github.com/PyGithub/PyGithub/pull/3559>`_) (`5f707d64b <https://github.com/PyGithub/PyGithub/commit/5f707d64b>`_)
+* Fix OAuth2 authorization ``state`` / ``code_verifier`` parameters (`#3440 <https://github.com/PyGithub/PyGithub/pull/3440>`_) (`4785224bc <https://github.com/PyGithub/PyGithub/commit/4785224bc>`_)
+* Allow creating custom property with ``values_editable_by`` param (`#3548 <https://github.com/PyGithub/PyGithub/pull/3548>`_) (`134f38a63 <https://github.com/PyGithub/PyGithub/commit/134f38a63>`_)
+* Fix ``OrganizationSecret.edit()`` to seal the value and use ``PUT`` (`#3529 <https://github.com/PyGithub/PyGithub/pull/3529>`_) (`4f8674b72 <https://github.com/PyGithub/PyGithub/commit/4f8674b72>`_)
+* Fix lazy retrieval of latest tag name (`#3487 <https://github.com/PyGithub/PyGithub/pull/3487>`_) (`33071b35d <https://github.com/PyGithub/PyGithub/commit/33071b35d>`_)
+* Fix typing and typos (`#3485 <https://github.com/PyGithub/PyGithub/pull/3485>`_) (`fd7abf6a7 <https://github.com/PyGithub/PyGithub/commit/fd7abf6a7>`_)
+
+Maintenance
+^^^^^^^^^^^
+* Add support for Python 3.15 and drop EOL 3.9 (`#3551 <https://github.com/PyGithub/PyGithub/pull/3551>`_) (`5e2de3144 <https://github.com/PyGithub/PyGithub/commit/5e2de3144>`_)
+* Move self-link awareness into ``CompletableGithubObject`` (`#3432 <https://github.com/PyGithub/PyGithub/pull/3432>`_) (`92ec3fab0 <https://github.com/PyGithub/PyGithub/commit/92ec3fab0>`_)
+* Add documentation for agents, add Claude skills (`#3509 <https://github.com/PyGithub/PyGithub/pull/3509>`_) (`28f140d10 <https://github.com/PyGithub/PyGithub/commit/28f140d10>`_)
+* Add ``sphinx-copybutton`` for code blocks (`#3493 <https://github.com/PyGithub/PyGithub/pull/3493>`_)
+* Add support to OpenAPI script for applying schema to methods (`#3374 <https://github.com/PyGithub/PyGithub/pull/3374>`_) (`b7a6d2324 <https://github.com/PyGithub/PyGithub/commit/b7a6d2324>`_)
+* Improve OpenAPI apply properties and methods (`#3495 <https://github.com/PyGithub/PyGithub/pull/3495>`_)
+* Fix OpenAPI method verb detection (`#3496 <https://github.com/PyGithub/PyGithub/pull/3496>`_)
+* Add OpenAPI script tests (`#3489 <https://github.com/PyGithub/PyGithub/pull/3489>`_) (`09242d9b0 <https://github.com/PyGithub/PyGithub/commit/09242d9b0>`_)
+* Fix OpenAPI apply method (`#3498 <https://github.com/PyGithub/PyGithub/pull/3498>`_) (`8f8697235 <https://github.com/PyGithub/PyGithub/commit/8f8697235>`_)
+* Reordering OpenAPI test sequence (`#3500 <https://github.com/PyGithub/PyGithub/pull/3500>`_) (`ecd236fc5 <https://github.com/PyGithub/PyGithub/commit/ecd236fc5>`_)
+* Apply typing convention (`#3504 <https://github.com/PyGithub/PyGithub/pull/3504>`_) (`8d606e716 <https://github.com/PyGithub/PyGithub/commit/8d606e716>`_)
+* Bump ``mypy`` Python version to 3.12 (`#3505 <https://github.com/PyGithub/PyGithub/pull/3505>`_)
+* Use ``@overload`` to type ``get_user`` (`#3502 <https://github.com/PyGithub/PyGithub/pull/3502>`_) (`c8231b842 <https://github.com/PyGithub/PyGithub/commit/c8231b842>`_)
+* Add overload type annotations (`#3506 <https://github.com/PyGithub/PyGithub/pull/3506>`_) (`42df05f5f <https://github.com/PyGithub/PyGithub/commit/42df05f5f>`_)
+* Simplify ``OrganizationVariable`` (`#3508 <https://github.com/PyGithub/PyGithub/pull/3508>`_) (`672d9d24b <https://github.com/PyGithub/PyGithub/commit/672d9d24b>`_)
+* Add OpenAPI script filename option to create class (`#3512 <https://github.com/PyGithub/PyGithub/pull/3512>`_)
+* OpenAPI script improvements (`#3511 <https://github.com/PyGithub/PyGithub/pull/3511>`_) (`a7ff0c0ad <https://github.com/PyGithub/PyGithub/commit/a7ff0c0ad>`_)
+* Make OpenAPI index file deterministic (`#3514 <https://github.com/PyGithub/PyGithub/pull/3514>`_)
+* Add more OpenAPI script tests (`#3501 <https://github.com/PyGithub/PyGithub/pull/3501>`_) (`8ab2a1f42 <https://github.com/PyGithub/PyGithub/commit/8ab2a1f42>`_)
+* Make unified diffs of run path (`#3515 <https://github.com/PyGithub/PyGithub/pull/3515>`_) (`e36ffcbb0 <https://github.com/PyGithub/PyGithub/commit/e36ffcbb0>`_)
+* CI: Upgrade Github actions, pin to commit SHAs (`#3552 <https://github.com/PyGithub/PyGithub/pull/3552`_) (`e5cd2b5be <https://github.com/PyGithub/PyGithub/commit/e5cd2b5be>`_)
+* Use simple str contains instead of re in requester 401 OTP check (`#3541 <https://github.com/PyGithub/PyGithub/pull/3541>`_) (`675468209 <https://github.com/PyGithub/PyGithub/commit/675468209>`_)
+* Remove deprecated usage of ``lazy`` argument in ``get_repo`` test calls (`#3555 <https://github.com/PyGithub/PyGithub/pull/3555>`_) (`b03e68366 <https://github.com/PyGithub/PyGithub/commit/b03e68366>`_)
+* docs: add exception handling example (`#3543 <https://github.com/PyGithub/PyGithub/pull/3543>`_) (`82809291e <https://github.com/PyGithub/PyGithub/commit/82809291e>`_)
+* docs: add example for uploading multiple files in a single commit (`#3545 <https://github.com/PyGithub/PyGithub/pull/3545>`_) (`c63d09e26 <https://github.com/PyGithub/PyGithub/commit/c63d09e26>`_)
+
+Version 2.9.1 (April 14, 2026)
+------------------------------
+
+Bug Fixes
+^^^^^^^^^
+* Fix getting release by tag in lazy mode (`#3469 <https://github.com/PyGithub/PyGithub/pull/3469>`_) (`7d1ba281e <https://github.com/PyGithub/PyGithub/commit/7d1ba281e>`_)
+
+Version 2.9.0 (March 22, 2026)
+------------------------------
+
+Notable changes
+^^^^^^^^^^^^^^^
+
+Lazy PyGithub objects
+"""""""""""""""""""""
+
+The notion of lazy objects has been added to some PyGithub classes in version 2.6.0.
+This release now makes all ``CompletableGithubObject``\s optionally lazy (if useful).
+See `#3403 <https://github.com/PyGithub/PyGithub/pull/3403>`_ for a complete list.
+
+In lazy mode, getting a PyGithub object does not send a request to the GitHub API.
+Only accessing methods and properties sends the necessary requests to the GitHub API:
+
+.. code-block:: python
+
+    # Use lazy mode
+    g = Github(auth=auth, lazy=True)
+
+    # these method calls do not send requests to the GitHub API
+    user = g.get_user("PyGithub")    # get the user
+    repo = user.get_repo("PyGithub") # get the user's repo
+    pull = repo.get_pull(3403)       # get a known pull request
+    issue = pull.as_issue()          # turn the pull request into an issue
+
+    # these method and property calls send requests to Github API
+    issue.create_reaction("rocket")  # create a reaction
+    created = repo.created_at        # get property of lazy object repo
+
+    # once a lazy object has been fetched, all properties are available (no more requests)
+    licence = repo.license
+
+All PyGithub classes that implement ``CompletableGithubObject`` support lazy mode (if useful).
+This is only useful for classes that have methods creating, changing, or getting objects.
+
+By default, PyGithub objects are not lazy.
+
+PyGithub objects with a paginated property
+""""""""""""""""""""""""""""""""""""""""""
+
+The GitHub API has the "feature" of paginated properties.
+Some objects returned by the API have a property that allows for pagination.
+Fetching subsequent pages of that property means fetching the entire object (with all other properties)
+and the specified page of the paginated property. Iterating over the paginated property means fetching
+all other properties multiple times. Fortunately, the allowed size of each page (``per_page`` is usually 300,
+in contrast to the "usual" ``per_page`` maximum of 100).
+
+Objects with paginated properties:
+
+- Commit.files
+- Comparison.commits
+- EnterpriseConsumedLicenses.users
+
+This PR makes iterating those paginated properties use the configured ``per_page`` setting.
+
+It further allows to specify an individual ``per_page`` when either retrieving such objects,
+or fetching paginated properties.
+
+See :ref:`Classes with paginated properties <utilities-classes-with-paginated-properties>` for details.
+
+Drop Python 3.8 support due to End-of-Life
+""""""""""""""""""""""""""""""""""""""""""
+
+Python 3.8 reached its end-of-life September 6, 2024. Support has been removed with this release.
+
+Deprecations
+^^^^^^^^^^^^
+
+* Method ``delete`` of ``Reaction`` is deprecated, use ``IssueComment.delete_reaction``,
+  ``PullRequestComment.delete_reaction``, ``CommitComment.delete_reaction`` or ``Issue.delete_reaction`` instead.
+* Method ``Issue.assignee`` and parameter ``Issue.edit(assignee=…)`` are deprecated,
+  use ``Issue.assignees`` and ``Issue.edit(assignees=…)`` instead.
+* Method ``Organization.edit_hook`` is deprecated, use ``Organization.get_hook(id).edit(…)`` instead.
+  If you need to avoid ``Organization.get_hook(id)`` to fetch the ``Hook`` object from Github API,
+  use a lazy Github instance:
+
+.. code-block:: python
+
+      Github(…, lazy=True).get_organization(…).get_hook(id).edit(…)
+
+* Methods ``Team.add_to_members`` and ``Team.remove_from_members`` are deprecated,
+  use ``Team.add_membership`` or ``Team.remove_membership`` instead.
+
+New Features
+^^^^^^^^^^^^
+* Consider per-page settings when iterating paginated properties (`#3377 <https://github.com/PyGithub/PyGithub/pull/3377>`_) (`b1a9b7e2a <https://github.com/PyGithub/PyGithub/commit/b1a9b7e2a>`_)
+* Add Secret Scanning Alerts and Improve Code Scan Alerts (`#3307 <https://github.com/PyGithub/PyGithub/pull/3307>`_) (`646190988 <https://github.com/PyGithub/PyGithub/commit/646190988>`_)
+
+Improvements
+^^^^^^^^^^^^
+* Make more objects lazy (`#3403 <https://github.com/PyGithub/PyGithub/pull/3403>`_) (`e79d9bc1e <https://github.com/PyGithub/PyGithub/commit/e79d9bc1e>`_)
+* Allow for enterprise base url prefixed with ``api.`` (`#3419 <https://github.com/PyGithub/PyGithub/pull/3419>`_) (`61dcf49d3 <https://github.com/PyGithub/PyGithub/commit/61dcf49d3>`_)
+* Add ``throw`` option to ``Workflow.create_dispatch`` to raise exceptions (`#2966 <https://github.com/PyGithub/PyGithub/pull/2966>`_) (`19e1c5032 <https://github.com/PyGithub/PyGithub/commit/19e1c5032>`_)
+* Use ``GET`` url or ``_links.self`` as object url (`#3421 <https://github.com/PyGithub/PyGithub/pull/3421>`_) (`3716bab10 <https://github.com/PyGithub/PyGithub/commit/3716bab10>`_)
+* Add support for ``type`` parameter to get_issues (`#3381 <https://github.com/PyGithub/PyGithub/pull/3381>`_) (`22263b72f <https://github.com/PyGithub/PyGithub/commit/22263b72f>`_)
+* Align implemented paths with OpenAPI spec (`#3413 <https://github.com/PyGithub/PyGithub/pull/3413>`_) (`0ede65793 <https://github.com/PyGithub/PyGithub/commit/0ede65793>`_)
+* Add suggested OpenAPI schemas (`#3411 <https://github.com/PyGithub/PyGithub/pull/3411>`_) (`a0a9f0172 <https://github.com/PyGithub/PyGithub/commit/a0a9f0172>`_)
+* Apply OpenAPI schemas (`#3412 <https://github.com/PyGithub/PyGithub/pull/3412>`_) (`c92f5552c <https://github.com/PyGithub/PyGithub/commit/c92f5552c>`_)
+
+Bug Fixes
+^^^^^^^^^
+* Fix ``PaginatedList.totalCount`` returning 0 with GitHub deprecation notices (`#3382 <https://github.com/PyGithub/PyGithub/pull/3382>`_) (`c4ec16a18 <https://github.com/PyGithub/PyGithub/commit/c4ec16a18>`_)
+* Use default type if known type is not supported (`#3365 <https://github.com/PyGithub/PyGithub/pull/3365>`_) (`f5f9756a1 <https://github.com/PyGithub/PyGithub/commit/f5f9756a1>`_)
+
+Maintenance
+^^^^^^^^^^^
+
+* Deprecate ``Reaction.delete`` (`#3435 <https://github.com/PyGithub/PyGithub/pull/3435>`_) (`f2540db50 <https://github.com/PyGithub/PyGithub/commit/f2540db50>`_)
+* Deprecate ``Issue.assignee`` (`#3366 <https://github.com/PyGithub/PyGithub/pull/3366>`_) (`8a0fa32de <https://github.com/PyGithub/PyGithub/commit/8a0fa32de>`_)
+* Deprecate ``Organization.edit_hook`` (`#3404 <https://github.com/PyGithub/PyGithub/pull/3404>`_) (`d7395df9c <https://github.com/PyGithub/PyGithub/commit/d7395df9c>`_)
+* Deprecate ``Team.add_to_members`` and ``Team.remove_from_members`` (`#3368 <https://github.com/PyGithub/PyGithub/pull/3368>`_) (`78050d397 <https://github.com/PyGithub/PyGithub/commit/78050d397>`_)
+
+* Various minor OpenAPI fixes (`#3375 <https://github.com/PyGithub/PyGithub/pull/3375>`_) (`7de26441c <https://github.com/PyGithub/PyGithub/commit/7de26441c>`_)
+
+* Update test key pair (`#3453 <https://github.com/PyGithub/PyGithub/pull/3453>`_) (`24305f6d6 <https://github.com/PyGithub/PyGithub/commit/24305f6d6>`_)
+* Pin CI lint Python version to 3.13 (`#3406 <https://github.com/PyGithub/PyGithub/pull/3406>`_) (`786c37c53 <https://github.com/PyGithub/PyGithub/commit/786c37c53>`_)
+* Improve error message on replay data mismatch (`#3385 <https://github.com/PyGithub/PyGithub/pull/3385>`_) (`#3386 <https://github.com/PyGithub/PyGithub/pull/3386>`_) (`8be9c5cb9 <https://github.com/PyGithub/PyGithub/commit/8be9c5cb9>`_) (`927cf227a <https://github.com/PyGithub/PyGithub/commit/927cf227a>`_)
+* Disable sleeps in tests (`#3383 <https://github.com/PyGithub/PyGithub/pull/3383>`_) (`4294a652e <https://github.com/PyGithub/PyGithub/commit/4294a652e>`_)
+
+* Update autodoc defaults (`#3369 <https://github.com/PyGithub/PyGithub/pull/3369>`_) (`0b4503cb6 <https://github.com/PyGithub/PyGithub/commit/0b4503cb6>`_)
+
+* Add Python 3.14 to CI and tox (`#3429 <https://github.com/PyGithub/PyGithub/pull/3429>`_) (`95648db47 <https://github.com/PyGithub/PyGithub/commit/95648db47>`_)
+* Restrict PyPi release workflow permissions (`#3418 <https://github.com/PyGithub/PyGithub/pull/3418>`_) (`ae23d6075 <https://github.com/PyGithub/PyGithub/commit/ae23d6075>`_)
+* Fix OpenApi workflow (`#3389 <https://github.com/PyGithub/PyGithub/pull/3389>`_) (`9e1c2bfe5 <https://github.com/PyGithub/PyGithub/commit/9e1c2bfe5>`_)
+* Bump codecov/codecov-action from 3 to 5 (`#3284 <https://github.com/PyGithub/PyGithub/pull/3284>`_) (`5752d52e7 <https://github.com/PyGithub/PyGithub/commit/5752d52e7>`_)
+* Bump actions/setup-python from 5 to 6 (`#3370 <https://github.com/PyGithub/PyGithub/pull/3370>`_) (`1f5f434b3 <https://github.com/PyGithub/PyGithub/commit/1f5f434b3>`_)
+* Bump dawidd6/action-download-artifact from 3.0.0 to 3.1.4 (`#3282 <https://github.com/PyGithub/PyGithub/pull/3282>`_) (`5db532b87 <https://github.com/PyGithub/PyGithub/commit/5db532b87>`_)
+* Bump github/codeql-action from 3 to 4 (`#3391 <https://github.com/PyGithub/PyGithub/pull/3391>`_) (`47478b002 <https://github.com/PyGithub/PyGithub/commit/47478b002>`_)
+* Bump actions/upload-artifact from 4 to 5 (`#3394 <https://github.com/PyGithub/PyGithub/pull/3394>`_) (`8b87fd1c8 <https://github.com/PyGithub/PyGithub/commit/8b87fd1c8>`_)
+* Bump actions/download-artifact from 5 to 6 (`#3393 <https://github.com/PyGithub/PyGithub/pull/3393>`_) (`511f3b3f4 <https://github.com/PyGithub/PyGithub/commit/511f3b3f4>`_)
+
+* Drop Python 3.8 support due to EOL (`#3191 <https://github.com/PyGithub/PyGithub/pull/3191>`_) (`3ccecbb99 <https://github.com/PyGithub/PyGithub/commit/3ccecbb99>`_)
+* Merge changelog updates from v2.8 release branch (`#3367 <https://github.com/PyGithub/PyGithub/pull/3367>`_) (`4a353f730 <https://github.com/PyGithub/PyGithub/commit/4a353f730>`_)
+
+Version 2.8.1 (September 02, 2025)
+----------------------------------
+
+Bug Fixes
+^^^^^^^^^
+* Use default type if known type is not supported (`#3365 <https://github.com/PyGithub/PyGithub/pull/3365>`_) (`40506415 <https://github.com/PyGithub/PyGithub/commit/40506415>`_)
+
 Version 2.8.0 (September 02, 2025)
 ----------------------------------
 
@@ -845,7 +1119,7 @@ Bug Fixes & Improvements
 * Add support for repository autolink references (`#2016 <https://github.com/PyGithub/PyGithub/pull/2016>`_) (`0fadd6be <https://github.com/PyGithub/PyGithub/commit/0fadd6be>`_)
 * Add retry and pool_size to typing (`#2151 <https://github.com/PyGithub/PyGithub/pull/2151>`_) (`784a3efd <https://github.com/PyGithub/PyGithub/commit/784a3efd>`_)
 * Fix/types for repo topic team (`#2341 <https://github.com/PyGithub/PyGithub/pull/2341>`_) (`db9337a4 <https://github.com/PyGithub/PyGithub/commit/db9337a4>`_)
-* Add class Artifact (`#2313 <https://github.com/PyGithub/PyGithub/pull/2313>`_) (#2319) (`437ff845 <https://github.com/PyGithub/PyGithub/commit/437ff845>`_)
+* Add class Artifact (`#2313 <https://github.com/PyGithub/PyGithub/pull/2313>`_) (`#2319 <https://github.com/PyGithub/PyGithub/pull/2319>`_) (`437ff845 <https://github.com/PyGithub/PyGithub/commit/437ff845>`_)
 
 Version 1.56 (October 13, 2022)
 -----------------------------------
@@ -928,7 +1202,7 @@ Version 1.54.1 (December 24, 2020)
 * Add pyupgrade to pre-commit configuration (`#1783 <https://github.com/PyGithub/PyGithub/pull/1783>`_) (`e113e37d <https://github.com/PyGithub/PyGithub/commit/e113e37d>`_)
 * Fix #1731: Incorrect annotation (`82c349ce <https://github.com/PyGithub/PyGithub/commit/82c349ce>`_)
 * Drop support for Python 3.5 (`#1770 <https://github.com/PyGithub/PyGithub/pull/1770>`_) (`63e4fae9 <https://github.com/PyGithub/PyGithub/commit/63e4fae9>`_)
-* Revert "Pin requests to <2.25 as well (`#1757 <https://github.com/PyGithub/PyGithub/pull/1757>`_)" (#1763) (`a806b523 <https://github.com/PyGithub/PyGithub/commit/a806b523>`_)
+* Revert "Pin requests to <2.25 as well (`#1757 <https://github.com/PyGithub/PyGithub/pull/1757>`_)" (`#1763 <https://github.com/PyGithub/PyGithub/pull/1763>`_) (`a806b523 <https://github.com/PyGithub/PyGithub/commit/a806b523>`_)
 * Fix stubs file for Repository (`fab682a5 <https://github.com/PyGithub/PyGithub/commit/fab682a5>`_)
 
 Version 1.54 (November 30, 2020)
@@ -1171,12 +1445,12 @@ Version 1.44.1 (November 07, 2019)
 
 * Add Python 3.8 to classifiers list (`#1280 <https://github.com/PyGithub/PyGithub/pull/1280>`_) (`fec6034a <https://github.com/PyGithub/PyGithub/commit/fec6034a>`_)
 * Expand Topic class and add test coverage (`#1252 <https://github.com/PyGithub/PyGithub/pull/1252>`_) (`ac682742 <https://github.com/PyGithub/PyGithub/commit/ac682742>`_)
-* Add support for team discussions (`#1246 <https://github.com/PyGithub/PyGithub/pull/1246>`_) (#1249) (`ec3c8d7b <https://github.com/PyGithub/PyGithub/commit/ec3c8d7b>`_)
+* Add support for team discussions (`#1246 <https://github.com/PyGithub/PyGithub/pull/1246>`_) (`#1249 <https://github.com/PyGithub/PyGithub/pull/1249>`_) (`ec3c8d7b <https://github.com/PyGithub/PyGithub/commit/ec3c8d7b>`_)
 * Correct API for NamedUser.get_organization_membership (`#1277 <https://github.com/PyGithub/PyGithub/pull/1277>`_) (`077c80ba <https://github.com/PyGithub/PyGithub/commit/077c80ba>`_)
 * Correct header check for 2FA required (`#1274 <https://github.com/PyGithub/PyGithub/pull/1274>`_) (`6ad592b1 <https://github.com/PyGithub/PyGithub/commit/6ad592b1>`_)
 * Use replay framework for Issue142 test (`#1271 <https://github.com/PyGithub/PyGithub/pull/1271>`_) (`4d258d93 <https://github.com/PyGithub/PyGithub/commit/4d258d93>`_)
 * Sync httpretty version requirement with setup.py (`#1265 <https://github.com/PyGithub/PyGithub/pull/1265>`_) (`99d38468 <https://github.com/PyGithub/PyGithub/commit/99d38468>`_)
-* Handle unicode strings when recording responses (`#1253 <https://github.com/PyGithub/PyGithub/pull/1253>`_) (#1254) (`faa1bbd6 <https://github.com/PyGithub/PyGithub/commit/faa1bbd6>`_)
+* Handle unicode strings when recording responses (`#1253 <https://github.com/PyGithub/PyGithub/pull/1253>`_) (`#1254 <https://github.com/PyGithub/PyGithub/pull/1254>`_) (`faa1bbd6 <https://github.com/PyGithub/PyGithub/commit/faa1bbd6>`_)
 * Add assignee removal/addition support to PRs (`#1241 <https://github.com/PyGithub/PyGithub/pull/1241>`_) (`a163ba15 <https://github.com/PyGithub/PyGithub/commit/a163ba15>`_)
 * Check if the version is empty in manage.sh (`#1268 <https://github.com/PyGithub/PyGithub/pull/1268>`_) (`db294837 <https://github.com/PyGithub/PyGithub/commit/db294837>`_)
 * Encode content for {create,update}_file (`#1267 <https://github.com/PyGithub/PyGithub/pull/1267>`_) (`bc225f9d <https://github.com/PyGithub/PyGithub/commit/bc225f9d>`_)

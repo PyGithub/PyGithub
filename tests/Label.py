@@ -37,6 +37,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from . import Framework
 
 
@@ -46,6 +48,8 @@ class Label(Framework.TestCase):
         self.label = self.g.get_repo("PyGithub/PyGithub").get_label("Bug")
 
     def testAttributes(self):
+        self.assertEqual(self.label.archived_at, datetime(2025, 1, 2, 10, 11, 12, tzinfo=timezone.utc))
+        self.assertEqual(self.label.archived_by.login, "EnricoMi")
         self.assertEqual(self.label.color, "e10c02")
         self.assertEqual(self.label.default, True)
         self.assertIsNone(self.label.description)
@@ -55,6 +59,13 @@ class Label(Framework.TestCase):
         self.assertEqual(self.label.node_id, "MDU6TGFiZWwzMzMwMTIx")
         self.assertEqual(self.label.url, "https://api.github.com/repos/PyGithub/PyGithub/labels/bug")
         self.assertEqual(repr(self.label), 'Label(name="bug")')
+
+    def testLazyAttributes(self):
+        label = self.g.withLazy(True).get_repo("lazy/repo").get_label("good first issue")
+        self.assertEqual(str(label), 'Label(name="good first issue")')
+        self.assertEqual(label._identity, "good%20first%20issue")
+        self.assertEqual(label.name, "good first issue")
+        self.assertEqual(label.url, "/repos/lazy/repo/labels/good%20first%20issue")
 
     def testEdit(self):
         self.label.edit("LabelEditedByPyGithub", "0000ff", "Description of LabelEditedByPyGithub")

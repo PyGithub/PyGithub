@@ -8,6 +8,8 @@
 # Copyright 2024 Enrico Minack <github@enrico.minack.dev>                      #
 # Copyright 2024 Jirka Borovec <6035284+Borda@users.noreply.github.com>        #
 # Copyright 2025 Enrico Minack <github@enrico.minack.dev>                      #
+# Copyright 2026 Enrico Minack <github@enrico.minack.dev>                      #
+# Copyright 2026 Tanishk <tanishk7531@gmail.com>                               #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -36,17 +38,10 @@ from logging import Logger
 from types import TracebackType
 from typing import Any
 
-from requests import Response
-from requests.models import CaseInsensitiveDict
-from requests.utils import get_encoding_from_headers
-from typing_extensions import Self
-from urllib3 import Retry
-from urllib3.connectionpool import ConnectionPool
-from urllib3.exceptions import MaxRetryError
-from urllib3.response import HTTPResponse
-
-from github.GithubException import GithubException
+from github.compat import Self
+from github.GithubException import GithubException, RateLimitExceededExceedsMaxWait
 from github.Requester import Requester
+from github.requestlib import CaseInsensitiveDict, Response, Retry, urllib3, utils
 
 DEFAULT_SECONDARY_RATE_WAIT: int = 60
 
@@ -72,12 +67,23 @@ class GithubRetry(Retry):
     # references the class, not the module (due to re-exporting in github/__init__.py)
     __datetime = datetime
 
-    def __init__(self, secondary_rate_wait: float = DEFAULT_SECONDARY_RATE_WAIT, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        secondary_rate_wait: float = DEFAULT_SECONDARY_RATE_WAIT,
+        max_rate_limit_wait: float | None = None,
+        **kwargs: Any,
+    ) -> None:
         """
         :param secondary_rate_wait: seconds to wait before retrying secondary rate limit errors
+        :param max_rate_limit_wait: maximum seconds to wait for a primary or secondary rate limit reset;
+            if the required backoff would exceed this, raises
+            :class:`~github.GithubException.RateLimitExceededExceedsMaxWait` instead of waiting.
+            Note that ``max_rate_limit_wait < secondary_rate_wait`` causes any secondary rate limit error to raise an exception and never wait.
+            ``None`` (the default) means no cap is applied.
         :param kwargs: see urllib3.Retry for more arguments
         """
         self.secondary_rate_wait = secondary_rate_wait
+        self.max_rate_limit_wait = max_rate_limit_wait
         # 403 is too broad to be retried, but GitHub API signals rate limits via 403
         # we retry 403 and look into the response header via Retry.increment
         # to determine if we really retry that 403
@@ -86,16 +92,16 @@ class GithubRetry(Retry):
         super().__init__(**kwargs)
 
     def new(self, **kw: Any) -> Self:
-        kw.update(dict(secondary_rate_wait=self.secondary_rate_wait))
+        kw.update(dict(secondary_rate_wait=self.secondary_rate_wait, max_rate_limit_wait=self.max_rate_limit_wait))
         return super().new(**kw)  # type: ignore
 
     def increment(  # type: ignore[override]
         self,
         method: str | None = None,
         url: str | None = None,
-        response: HTTPResponse | None = None,  # type: ignore[override]
+        response: urllib3.response.HTTPResponse | None = None,  # type: ignore[override]
         error: Exception | None = None,
-        _pool: ConnectionPool | None = None,
+        _pool: urllib3.ConnectionPool | None = None,
         _stacktrace: TracebackType | None = None,
     ) -> Retry:
         if response:
@@ -110,7 +116,7 @@ class GithubRetry(Retry):
                     # Sleeping 'Retry-After' seconds is implemented in urllib3.Retry.sleep() and called by urllib3
                     self.__log(
                         logging.INFO,
-                        f'Retrying after {response.headers.get("Retry-After")} seconds',
+                        f"Retrying after {response.headers.get('Retry-After')} seconds",
                     )
                 else:
                     content = response.reason
@@ -126,7 +132,7 @@ class GithubRetry(Retry):
                         try:
                             raise RuntimeError("Failed to inspect response message") from e
                         except RuntimeError as e:
-                            raise GithubException(response.status, content, response.headers) from e  # type: ignore
+                            raise GithubException(response.status, content or response.reason, response.headers) from e  # type: ignore
 
                     try:
                         if Requester.isRateLimitError(message):
@@ -161,6 +167,18 @@ class GithubRetry(Retry):
                                         backoff = resetBackoff + 1
                             else:
                                 backoff = self.secondary_rate_wait
+                            if self.max_rate_limit_wait is not None and backoff > self.max_rate_limit_wait:
+                                self.__log(
+                                    logging.INFO,
+                                    f"Required backoff of {backoff}s exceeds "
+                                    f"max_rate_limit_wait of {self.max_rate_limit_wait}s".replace(".0s", "s"),
+                                )
+                                raise RateLimitExceededExceedsMaxWait(
+                                    response.status,  # type: ignore
+                                    content,  # type: ignore
+                                    response.headers,  # type: ignore
+                                    wait=backoff,
+                                )
 
                             # we backoff at least retry's next backoff
                             retry_backoff = retry.get_backoff_time()
@@ -188,7 +206,7 @@ class GithubRetry(Retry):
                             "Response message does not indicate retry-able error",
                         )
                         raise Requester.createException(response.status, response.headers, content)  # type: ignore
-                    except (MaxRetryError, GithubException):
+                    except (urllib3.exceptions.MaxRetryError, GithubException):
                         raise
                     except Exception as e:
                         # we want to fall back to the actual github exception (probably a rate limit error)
@@ -208,7 +226,7 @@ class GithubRetry(Retry):
         return super().increment(method, url, response, error, _pool, _stacktrace)
 
     @staticmethod
-    def get_content(resp: HTTPResponse, url: str) -> bytes:  # type: ignore[override]
+    def get_content(resp: urllib3.response.HTTPResponse, url: str) -> bytes:  # type: ignore[override]
         # logic taken from HTTPAdapter.build_response (requests.adapters)
         response = Response()
 
@@ -219,13 +237,13 @@ class GithubRetry(Retry):
         response.headers = CaseInsensitiveDict(getattr(resp, "headers", {}))
 
         # Set encoding.
-        response.encoding = get_encoding_from_headers(response.headers)
+        response.encoding = utils.get_encoding_from_headers(response.headers)
         response.raw = resp
         response.reason = response.raw.reason  # type: ignore
 
         response.url = url
 
-        return response.content
+        return response.content or b""
 
     def __log(self, level: int, message: str, **kwargs: Any) -> None:
         if self.__logger is None:

@@ -1,0 +1,291 @@
+diff --unified --recursive --new-file before/github/NamedUser.py after/github/NamedUser.py
+--- before/github/NamedUser.py	YYYY-MM-DD HH:MM:SS +0000
++++ after/github/NamedUser.py	YYYY-MM-DD HH:MM:SS +0000
+@@ -███,██ +███,██ @@
+ 
+     - /components/schemas/nullable-simple-user
+     - /components/schemas/public-user
++    - /components/schemas/simple-user
+ 
+     """
+ 
+diff --unified --recursive --new-file before/openapi.index after/openapi.index
+--- before/openapi.index	YYYY-MM-DD HH:MM:SS +0000
++++ after/openapi.index	YYYY-MM-DD HH:MM:SS +0000
+@@ -███,██ +███,██ @@
+       "bases": [
+         "CompletableGithubObject"
+       ],
+-      "docstring": "This class represents NamedUser.\n\n    The reference can be found here\n    https://docs.github.com/en/rest/reference/users#get-a-user\n\n    The OpenAPI schema can be found at\n\n    - /components/schemas/nullable-simple-user\n    - /components/schemas/public-user",
++      "docstring": "This class represents NamedUser.\n\n    The reference can be found here\n    https://docs.github.com/en/rest/reference/users#get-a-user\n\n    The OpenAPI schema can be found at\n\n    - /components/schemas/nullable-simple-user\n    - /components/schemas/public-user\n    - /components/schemas/simple-user",
+       "filename": "github/NamedUser.py",
+       "ids": [
+         "some_attribute"
+@@ -███,██ +███,██ @@
+             "/components/schemas/public-user": {
+               "format": "uri",
+               "type": "string"
++            },
++            "/components/schemas/simple-user": {
++              "example": "https://github.com/images/error/octocat_happy.gif",
++              "format": "uri",
++              "type": "string"
+             }
+           }
+         },
+@@ -███,██ +███,██ @@
+               "format": "email",
+               "nullable": true,
+               "type": "string"
++            },
++            "/components/schemas/simple-user": {
++              "nullable": true,
++              "type": "string"
+             }
+           }
+         },
+@@ -███,██ +███,██ @@
+             },
+             "/components/schemas/public-user": {
+               "type": "string"
++            },
++            "/components/schemas/simple-user": {
++              "example": "https://api.github.com/users/octocat/events{/privacy}",
++              "type": "string"
+             }
+           }
+         },
+@@ -███,██ +███,██ @@
+             "/components/schemas/public-user": {
+               "format": "uri",
+               "type": "string"
++            },
++            "/components/schemas/simple-user": {
++              "example": "https://api.github.com/users/octocat/followers",
++              "format": "uri",
++              "type": "string"
+             }
+           }
+         },
+@@ -███,██ +███,██ @@
+             },
+             "/components/schemas/public-user": {
+               "type": "string"
++            },
++            "/components/schemas/simple-user": {
++              "example": "https://api.github.com/users/octocat/following{/other_user}",
++              "type": "string"
+             }
+           }
+         },
+@@ -███,██ +███,██ @@
+             },
+             "/components/schemas/public-user": {
+               "type": "string"
++            },
++            "/components/schemas/simple-user": {
++              "example": "https://api.github.com/users/octocat/gists{/gist_id}",
++              "type": "string"
+             }
+           }
+         },
+@@ -███,██ +███,██ @@
+             "/components/schemas/public-user": {
+               "nullable": true,
+               "type": "string"
++            },
++            "/components/schemas/simple-user": {
++              "example": "41d064eb2195891e12d0413f63227ea7",
++              "nullable": true,
++              "type": "string"
+             }
+           }
+         },
+@@ -███,██ +███,██ @@
+             "/components/schemas/public-user": {
+               "format": "uri",
+               "type": "string"
++            },
++            "/components/schemas/simple-user": {
++              "example": "https://github.com/octocat",
++              "format": "uri",
++              "type": "string"
+             }
+           }
+         },
+@@ -███,██ +███,██ @@
+             "/components/schemas/public-user": {
+               "format": "int64",
+               "type": "integer"
++            },
++            "/components/schemas/simple-user": {
++              "example": 1,
++              "format": "int64",
++              "type": "integer"
+             }
+           }
+         },
+@@ -███,██ +███,██ @@
+             },
+             "/components/schemas/public-user": {
+               "type": "string"
++            },
++            "/components/schemas/simple-user": {
++              "example": "octocat",
++              "type": "string"
+             }
+           }
+         },
+@@ -███,██ +███,██ @@
+             "/components/schemas/public-user": {
+               "nullable": true,
+               "type": "string"
++            },
++            "/components/schemas/simple-user": {
++              "nullable": true,
++              "type": "string"
+             }
+           }
+         },
+@@ -███,██ +███,██ @@
+             },
+             "/components/schemas/public-user": {
+               "type": "string"
++            },
++            "/components/schemas/simple-user": {
++              "example": "MDQ6VXNlcjE=",
++              "type": "string"
+             }
+           }
+         },
+@@ -███,██ +███,██ @@
+             "/components/schemas/public-user": {
+               "format": "uri",
+               "type": "string"
++            },
++            "/components/schemas/simple-user": {
++              "example": "https://api.github.com/users/octocat/orgs",
++              "format": "uri",
++              "type": "string"
+             }
+           }
+         },
+@@ -███,██ +███,██ @@
+             "/components/schemas/public-user": {
+               "format": "uri",
+               "type": "string"
++            },
++            "/components/schemas/simple-user": {
++              "example": "https://api.github.com/users/octocat/received_events",
++              "format": "uri",
++              "type": "string"
+             }
+           }
+         },
+@@ -███,██ +███,██ @@
+             "/components/schemas/public-user": {
+               "format": "uri",
+               "type": "string"
++            },
++            "/components/schemas/simple-user": {
++              "example": "https://api.github.com/users/octocat/repos",
++              "format": "uri",
++              "type": "string"
+             }
+           }
+         },
+@@ -███,██ +███,██ @@
+             },
+             "/components/schemas/public-user": {
+               "type": "boolean"
++            },
++            "/components/schemas/simple-user": {
++              "type": "boolean"
+             }
+           }
+         },
+@@ -███,██ +███,██ @@
+             "/components/schemas/nullable-simple-user": {
+               "example": "\"2020-07-09T00:17:55Z\"",
+               "type": "string"
++            },
++            "/components/schemas/simple-user": {
++              "example": "\"2020-07-09T00:17:55Z\"",
++              "type": "string"
+             }
+           }
+         },
+@@ -███,██ +███,██ @@
+             },
+             "/components/schemas/public-user": {
+               "type": "string"
++            },
++            "/components/schemas/simple-user": {
++              "example": "https://api.github.com/users/octocat/starred{/owner}{/repo}",
++              "type": "string"
+             }
+           }
+         },
+@@ -███,██ +███,██ @@
+             "/components/schemas/public-user": {
+               "format": "uri",
+               "type": "string"
++            },
++            "/components/schemas/simple-user": {
++              "example": "https://api.github.com/users/octocat/subscriptions",
++              "format": "uri",
++              "type": "string"
+             }
+           }
+         },
+@@ -███,██ +███,██ @@
+             },
+             "/components/schemas/public-user": {
+               "type": "string"
++            },
++            "/components/schemas/simple-user": {
++              "example": "User",
++              "type": "string"
+             }
+           }
+         },
+@@ -███,██ +███,██ @@
+             },
+             "/components/schemas/public-user": {
+               "type": "string"
++            },
++            "/components/schemas/simple-user": {
++              "example": "public",
++              "type": "string"
+             }
+           }
+         }
+       },
+       "schemas": [
+         "/components/schemas/nullable-simple-user",
+-        "/components/schemas/public-user"
++        "/components/schemas/public-user",
++        "/components/schemas/simple-user"
+       ],
+       "test_filename": "tests/NamedUser.py"
+     },
+@@ -███,██ +███,██ @@
+       ],
+       "inherited_schemas": [
+         "/components/schemas/nullable-simple-user",
+-        "/components/schemas/public-user"
++        "/components/schemas/public-user",
++        "/components/schemas/simple-user"
+       ],
+       "methods": {},
+       "module": "NamedUser",
+@@ -███,██ +███,██ @@
+       "/components/schemas/repository": [
+         "Repository"
+       ],
++      "/components/schemas/simple-user": [
++        "NamedUser"
++      ],
+       "/components/schemas/user-search-result-item": [
+         "NamedUserSearchResult"
+       ]

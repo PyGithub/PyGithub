@@ -24,6 +24,7 @@
 # Copyright 2024 Jirka Borovec <6035284+Borda@users.noreply.github.com>        #
 # Copyright 2025 Christoph Reiter <reiter.christoph@gmail.com>                 #
 # Copyright 2025 Enrico Minack <github@enrico.minack.dev>                      #
+# Copyright 2026 Enrico Minack <github@enrico.minack.dev>                      #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -50,6 +51,7 @@ from typing import TYPE_CHECKING, Any
 import github.GithubApp
 import github.NamedUser
 import github.Team
+from github.compat import deprecated
 from github.GithubObject import Attribute, CompletableGithubObject, NonCompletableGithubObject, NotSet
 
 if TYPE_CHECKING:
