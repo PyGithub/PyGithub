@@ -153,6 +153,8 @@ jobs:
           python-version: "3.12"
       - name: Diff async code
         shell: bash
+        env:
+          RUFF_NO_CACHE: "true"
         run: |
           # diffing async code
           set -euo pipefail
@@ -167,7 +169,7 @@ jobs:
           wait
 
           echo "::group::"
-          LANG=C diff -r base/async/ head/async/ | while read line
+          diff -r base/async/ head/async/ | while IFS= read -r line
           do
             if [[ "$line" == "diff -r base/async/"*" head/async/"* ]] || [[ "$line" == "Only in base/async/"*": "* ]] || [[ "$line" == "Only in head/async/"*": "* ]]
             then
