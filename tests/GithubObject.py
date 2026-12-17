@@ -34,10 +34,13 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from unittest import mock
 
+import github.Commit
+import github.Consts
 import github.NamedUser
 import github.Rate
 import github.Repository
 import github.RepositoryDiscussion
+import github.SourceImport
 
 from . import Framework
 
@@ -331,6 +334,50 @@ class GithubObject(unittest.TestCase):
             self.assertEqual(value, e.exception.actual_value)
             self.assertEqual(int, e.exception.expected_type)
             self.assertIsNone(e.exception.transformation_exception)
+
+    def testUpdateForwardsAdditionalHeaders(self):
+        # update() overrides must not drop additional_headers:
+        # Commit via CompletableGithubObjectWithPaginatedProperty, SourceImport via its preview header.
+        # The preview header is only a default: an explicit Accept overrides it.
+        cases = [
+            (
+                github.Commit.Commit,
+                "/repos/owner/repo/commits/sha",
+                {"page": 1},
+                {"X-Custom": "yes"},
+                {"X-Custom": "yes"},
+            ),
+            (
+                github.SourceImport.SourceImport,
+                "/repos/owner/repo/import",
+                None,
+                {"X-Custom": "yes"},
+                {"X-Custom": "yes", "Accept": github.Consts.mediaTypeImportPreview},
+            ),
+            (
+                github.SourceImport.SourceImport,
+                "/repos/owner/repo/import",
+                None,
+                None,
+                {"Accept": github.Consts.mediaTypeImportPreview},
+            ),
+            (
+                github.SourceImport.SourceImport,
+                "/repos/owner/repo/import",
+                None,
+                {"X-Custom": "yes", "Accept": "application/vnd.github+json"},
+                {"X-Custom": "yes", "Accept": "application/vnd.github+json"},
+            ),
+        ]
+        for klass, url, parameters, additional_headers, headers in cases:
+            with self.subTest(type=klass.__name__, additional_headers=additional_headers):
+                requester = mock.Mock(is_not_lazy=False)
+                requester.per_page = github.Consts.DEFAULT_PER_PAGE
+                requester.requestJson.return_value = (304, {}, None)
+                obj = klass(requester, {}, {"url": url}, completed=True)
+
+                self.assertFalse(obj.update(additional_headers=additional_headers))
+                requester.requestJson.assert_called_once_with("GET", url, parameters=parameters, headers=headers)
 
 
 class CompletableGithubObjectWithPaginatedProperty(Framework.TestCase):
