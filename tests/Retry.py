@@ -31,11 +31,8 @@
 #                                                                              #
 ################################################################################
 
-import requests
-import responses
-import urllib3
-
 import github
+from github.requestlib import exceptions
 
 from . import Framework
 
@@ -46,39 +43,41 @@ class Retry(Framework.TestCase):
     def setUp(self):
         # status codes returned on random github server errors
         status_forcelist = (500, 502, 504)
-        retry = urllib3.Retry(total=3, read=3, connect=3, status_forcelist=status_forcelist)
+        retry = github.requestlib.Retry(total=3, read=3, connect=3, status_forcelist=status_forcelist)
         self.setRetry(retry)
         super().setUp()
 
     def testShouldNotRetryWhenStatusNotOnList(self):
-        with self.assertRaises(github.GithubException):
+        with self.captureRequests() as calls, self.assertRaises(github.GithubException):
             self.g.get_repo(REPO_NAME)
-        self.assertEqual(len(responses.calls), 1)
+        self.assertEqual(len(calls), 1)
 
     def testReturnsRepoAfter3Retries(self):
-        repository = self.g.get_repo(REPO_NAME)
-        self.assertEqual(len(responses.calls), 4)
-        for call in responses.calls:
-            self.assertEqual(call.request.path_url, "/repos/" + REPO_NAME)
+        with self.captureRequests() as calls:
+            repository = self.g.get_repo(REPO_NAME)
+        self.assertEqual(len(calls), 4)
+        for call in calls:
+            self.assertEqual(call.url, "/repos/" + REPO_NAME)
 
         self.assertIsInstance(repository, github.Repository.Repository)
         self.assertEqual(repository.full_name, REPO_NAME)
 
     def testReturnsRepoAfter1Retry(self):
-        repository = self.g.get_repo(REPO_NAME)
-        self.assertEqual(len(responses.calls), 2)
-        for call in responses.calls:
-            self.assertEqual(call.request.path_url, "/repos/" + REPO_NAME)
+        with self.captureRequests() as calls:
+            repository = self.g.get_repo(REPO_NAME)
+        self.assertEqual(len(calls), 2)
+        for call in calls:
+            self.assertEqual(call.url, "/repos/" + REPO_NAME)
 
         self.assertIsInstance(repository, github.Repository.Repository)
         self.assertEqual(repository.full_name, REPO_NAME)
 
     def testRaisesRetryErrorAfterMaxRetries(self):
-        with self.assertRaises(requests.exceptions.RetryError):
+        with self.captureRequests() as calls, self.assertRaises(exceptions.RetryError):
             self.g.get_repo("PyGithub/PyGithub")
-        self.assertEqual(len(responses.calls), 4)
-        for call in responses.calls:
-            self.assertEqual(call.request.path_url, "/repos/PyGithub/PyGithub")
+        self.assertEqual(len(calls), 4)
+        for call in calls:
+            self.assertEqual(call.url, "/repos/PyGithub/PyGithub")
 
     def testReturnsRepoAfterSettingRetryHttp(self):
         g = github.Github(

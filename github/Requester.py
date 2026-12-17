@@ -58,10 +58,15 @@
 # Copyright 2024 Kobbi Gal <85439776+kgal-pan@users.noreply.github.com>        #
 # Copyright 2024 Min RK <benjaminrk@gmail.com>                                 #
 # Copyright 2025 Alec Ostrander <alec.ostrander@gmail.com>                     #
+# Copyright 2025 Chris Kuehl <ckuehl@ckuehl.me>                                #
 # Copyright 2025 Enrico Minack <github@enrico.minack.dev>                      #
+# Copyright 2025 Hugo van Kemenade <1324225+hugovk@users.noreply.github.com>   #
 # Copyright 2025 Jakub Smolar <jakub.smolar@scylladb.com>                      #
 # Copyright 2025 Neel Malik <41765022+neel-m@users.noreply.github.com>         #
 # Copyright 2025 Timothy Klopotoski <tklopotoski@ebsco.com>                    #
+# Copyright 2026 Enrico Minack <github@enrico.minack.dev>                      #
+# Copyright 2026 Noethix <ryuga.rago1111@gmail.com>                            #
+# Copyright 2026 Ville Skyttä <ville.skytta@iki.fi>                            #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -88,40 +93,29 @@ import json
 import logging
 import mimetypes
 import os
-import re
 import threading
 import time
 import urllib
 import urllib.parse
 from collections import deque
+from collections.abc import Callable, Iterator
 from datetime import datetime, timezone
 from io import IOBase
-from typing import (
-    TYPE_CHECKING,
-    Any,
-    BinaryIO,
-    Callable,
-    Deque,
-    Generic,
-    ItemsView,
-    Iterator,
-    TypeVar,
-)
-
-import requests
-import requests.adapters
-from urllib3 import Retry
+from typing import TYPE_CHECKING, Any, BinaryIO, Generic, TypeVar
 
 import github.Consts as Consts
 import github.GithubException
 import github.GithubException as GithubException
-from github.GithubObject import as_rest_api_attributes
+import github.RateLimitOverview
+from github.GithubObject import NotSet, Opt, as_rest_api_attributes, is_defined, is_undefined, rate_limit_from_headers
+from github.requestlib import PreparedRequest, Response, Retry, Session, adapters
 
 if TYPE_CHECKING:
     from .AppAuthentication import AppAuthentication
     from .Auth import Auth
     from .GithubObject import GithubObject
     from .InstallationAuthorization import InstallationAuthorization
+    from .RateLimitOverview import RateLimitOverview
 
 T = TypeVar("T")
 T_gh = TypeVar("T_gh", bound="GithubObject")
@@ -132,19 +126,19 @@ ACCESS_TOKEN_REFRESH_THRESHOLD_SECONDS = 20
 
 class RequestsResponse:
     # mimic the httplib response object
-    def __init__(self, r: requests.Response):
+    def __init__(self, r: Response):
         self.status = r.status_code
         self.headers = r.headers
         self.response = r
 
-    def getheaders(self) -> ItemsView[str, str]:
+    def getheaders(self) -> Iterator[tuple[str, str]]:
         return self.headers.items()
 
     def read(self) -> str:
-        return self.response.text
+        return self.response.text or ""
 
-    def iter_content(self, chunk_size: int | None = 1) -> Iterator:
-        return self.response.iter_content(chunk_size=chunk_size)
+    def iter_content(self, chunk_size: int | None = -1) -> Iterator:
+        return self.response.iter_content(chunk_size=chunk_size or -1)
 
     def raise_for_status(self) -> None:
         self.response.raise_for_status()
@@ -169,28 +163,32 @@ class HTTPSRequestsConnectionClass:
         self.protocol = "https"
         self.timeout = timeout
         self.verify = kwargs.get("verify", True)
-        self.session = requests.Session()
-        # having Session.auth set something other than None disables falling back to .netrc file
-        # https://github.com/psf/requests/blob/d63e94f552ebf77ccf45d97e5863ac46500fa2c7/src/requests/sessions.py#L480-L481
-        # see https://github.com/PyGithub/PyGithub/pull/2703
-        self.session.auth = Requester.noopAuth
 
         if retry is None:
-            self.retry = requests.adapters.DEFAULT_RETRIES
+            self.retry = adapters.DEFAULT_RETRIES
         else:
             self.retry = retry
 
         if pool_size is None:
-            self.pool_size = requests.adapters.DEFAULT_POOLSIZE
+            self.pool_size = adapters.DEFAULT_POOLSIZE
         else:
             self.pool_size = pool_size
 
-        self.adapter = requests.adapters.HTTPAdapter(
+        # breaking change (with niquest only):
+        # self.session = Session(
+        #    retries=self.retry, pool_connections=self.pool_size, pool_maxsize=self.pool_size
+        # )
+        self.adapter = adapters.HTTPAdapter(
             max_retries=self.retry,
             pool_connections=self.pool_size,
             pool_maxsize=self.pool_size,
         )
+        self.session = Session()
         self.session.mount("https://", self.adapter)
+        # having Session.auth set something other than None disables falling back to .netrc file
+        # https://github.com/psf/requests/blob/d63e94f552ebf77ccf45d97e5863ac46500fa2c7/src/requests/sessions.py#L480-L481
+        # see https://github.com/PyGithub/PyGithub/pull/2703
+        self.session.auth = Requester.noopAuth
 
     def request(
         self,
@@ -240,28 +238,32 @@ class HTTPRequestsConnectionClass:
         self.protocol = "http"
         self.timeout = timeout
         self.verify = kwargs.get("verify", True)
-        self.session = requests.Session()
-        # having Session.auth set something other than None disables falling back to .netrc file
-        # https://github.com/psf/requests/blob/d63e94f552ebf77ccf45d97e5863ac46500fa2c7/src/requests/sessions.py#L480-L481
-        # see https://github.com/PyGithub/PyGithub/pull/2703
-        self.session.auth = Requester.noopAuth
 
         if retry is None:
-            self.retry = requests.adapters.DEFAULT_RETRIES
+            self.retry = adapters.DEFAULT_RETRIES
         else:
             self.retry = retry  # type: ignore
 
         if pool_size is None:
-            self.pool_size = requests.adapters.DEFAULT_POOLSIZE
+            self.pool_size = adapters.DEFAULT_POOLSIZE
         else:
             self.pool_size = pool_size
 
-        self.adapter = requests.adapters.HTTPAdapter(
+        # breaking change (with niquest only):
+        # self.session = Session(
+        #    retries=self.retry, pool_connections=self.pool_size, pool_maxsize=self.pool_size
+        # )
+        self.adapter = adapters.HTTPAdapter(
             max_retries=self.retry,
             pool_connections=self.pool_size,
             pool_maxsize=self.pool_size,
         )
+        self.session = Session()
         self.session.mount("http://", self.adapter)
+        # having Session.auth set something other than None disables falling back to .netrc file
+        # https://github.com/psf/requests/blob/d63e94f552ebf77ccf45d97e5863ac46500fa2c7/src/requests/sessions.py#L480-L481
+        # see https://github.com/PyGithub/PyGithub/pull/2703
+        self.session.auth = Requester.noopAuth
 
     def request(self, verb: str, url: str, input: None, headers: dict[str, str], stream: bool = False) -> None:
         self.verb = verb
@@ -299,7 +301,7 @@ class Requester:
     _frameBuffer: list[Any]
 
     @staticmethod
-    def noopAuth(request: requests.models.PreparedRequest) -> requests.models.PreparedRequest:
+    def noopAuth(request: PreparedRequest) -> PreparedRequest:
         return request
 
     @classmethod
@@ -407,6 +409,7 @@ class Requester:
         seconds_between_requests: float | None = None,
         seconds_between_writes: float | None = None,
         lazy: bool = False,
+        api_version: str | None = None,
     ):
         self._initializeDebugFeature()
 
@@ -417,8 +420,12 @@ class Requester:
         self.__graphql_prefix = self.get_graphql_prefix(o.path)
         self.__graphql_url = urllib.parse.urlunparse(o._replace(path=self.__graphql_prefix))
         self.__hostname = o.hostname  # type: ignore
+        if base_url == Consts.DEFAULT_BASE_URL:
+            self.__domains = ["github.com", "githubusercontent.com"]
+        else:
+            self.__domains = list({o.hostname, o.hostname.removeprefix("api.")})  # type: ignore
         self.__port = o.port
-        self.__prefix = o.path
+        self.__prefix = o.path.rstrip("/")
         self.__timeout = timeout
         self.__retry = retry  # NOTE: retry can be either int or an urllib3 Retry object
         self.__pool_size = pool_size
@@ -434,13 +441,17 @@ class Requester:
             assert False, "Unknown URL scheme"
         self.__connection: HTTPRequestsConnectionClass | HTTPSRequestsConnectionClass | None = None
         self.__connection_lock = threading.Lock()
-        self.__custom_connections: Deque[HTTPRequestsConnectionClass | HTTPSRequestsConnectionClass] = deque()
+        self.__custom_connections: deque[HTTPRequestsConnectionClass | HTTPSRequestsConnectionClass] = deque()
         self.rate_limiting = (-1, -1)
         self.rate_limiting_resettime = 0
+        self.__rate_limit_resources: dict[str, dict[str, int]] = {}
         self.FIX_REPO_GET_GIT_REF = True
+        assert isinstance(per_page, int) and per_page > 0, per_page
         self.per_page = per_page
 
-        self.oauth_scopes = None
+        # scopes are unknown (NotSet) until a response provides the header or they are fetched on access,
+        # see the oauth_scopes property
+        self._oauth_scopes: Opt[list[str] | None] = NotSet
 
         assert user_agent is not None, (
             "github now requires a user-agent. "
@@ -449,6 +460,7 @@ class Requester:
         self.__userAgent = user_agent
         self.__verify = verify
         self.__lazy = lazy
+        self.__apiVersion = api_version
 
         self.__installation_authorization = None
 
@@ -483,8 +495,8 @@ class Requester:
     def get_graphql_prefix(path: str | None) -> str:
         if path is None or path in ["", "/"]:
             path = ""
-        if path.endswith(("/v3", "/v3/")):
-            path = Requester.remove_suffix(path, "/")
+        path = path.rstrip("/")
+        if path.endswith("/v3"):
             path = Requester.remove_suffix(path, "/v3")
         return path + "/graphql"
 
@@ -500,16 +512,22 @@ class Requester:
     ) -> str:
         scheme, netloc, url, params, query, fragment = urllib.parse.urlparse(url)
         url_params = urllib.parse.parse_qs(query)
-        # union parameters in url with given parameters, the latter have precedence
+        # union parameters in url with given parameters, the latter has precedence
         url_params.update(**{k: v if isinstance(v, list) else [v] for k, v in parameters.items()})
-        parameter_list = [(key, value) for key, values in url_params.items() for value in values]
+        # GitHub expects lowercase booleans (true/false) in the query string
+        parameter_list = [
+            (key, str(value).lower() if isinstance(value, bool) else value)
+            for key, values in url_params.items()
+            for value in values
+        ]
         # remove query from url
         url = urllib.parse.urlunparse((scheme, netloc, url, params, "", fragment))
 
         if len(parameter_list) == 0:
             return url
         else:
-            return f"{url}?{urllib.parse.urlencode(parameter_list)}"
+            # we need deterministic URLs for stable test assertions
+            return f"{url}?{urllib.parse.urlencode(sorted(parameter_list))}"
 
     def close(self) -> None:
         """
@@ -521,6 +539,60 @@ class Requester:
                 self.__connection = None
         while self.__custom_connections:
             self.__custom_connections.popleft().close()
+
+    @property
+    def current_rate_limits(self) -> RateLimitOverview:
+        """
+        Latest rate limits known to this requester, per resource.
+
+        Values come from the response headers of requests made through this requester and any requester sharing them
+        (see :meth:`useCurrentRateLimits`), e.g. derived via :meth:`withLazy` and :meth:`withApiVersion`, and from
+        calls to :meth:`get_rate_limits`, which provide values for all resources. This does not send any request, use
+        :meth:`github.RateLimitOverview.RateLimitOverview.update` to fetch current values.
+
+        Attributes of ``resources`` are ``None`` until values for that resource are known or if the resource is unknown
+        to :class:`github.RateLimit.RateLimit`, ``rate`` holds the values of the ``core`` resource.
+
+        """
+        resources = {resource: dict(rate) for resource, rate in list(self.__rate_limit_resources.items())}
+        attributes: dict[str, Any] = {"resources": resources}
+        if "core" in resources:
+            attributes["rate"] = resources["core"]
+        return github.RateLimitOverview.RateLimitOverview(self, {}, attributes)
+
+    def get_rate_limits(self) -> RateLimitOverview:
+        """
+        Fetch all rate limits.
+
+        This updates the respective values provided by :attr:`current_rate_limits`.
+
+        """
+        headers, data = self.requestJsonAndCheck("GET", "/rate_limit")
+        for resource, rate in data.get("resources", {}).items():
+            self.__rate_limit_resources[resource] = dict(rate)
+        return github.RateLimitOverview.RateLimitOverview(self, headers, data)
+
+    @property
+    def oauth_scopes(self) -> list[str] | None:
+        """
+        OAuth scopes of the token this requester authenticates with.
+
+        The scopes are taken from the ``X-OAuth-Scopes`` response header. This invokes a ``GET /rate_limit`` request
+        if this requester has never sent a request, or if responses never provided that header. Such a request is not
+        counted against the rate limit.
+
+        If the token does not report scopes (for example a GitHub App installation token), the value is ``None``.
+
+        """
+        # returned early rather than inside `if is_undefined(...)`: type checkers cannot narrow the
+        # Opt[...] sentinel away from a value that is mutated in the if-branch
+        if is_defined(self._oauth_scopes):
+            return self._oauth_scopes
+        # remember that we asked, even if the request fails or provides no scopes
+        self._oauth_scopes = None
+        # a response header may update _oauth_scopes
+        self.get_rate_limits()
+        return self._oauth_scopes
 
     @property
     def kwargs(self) -> dict[str, Any]:
@@ -540,6 +612,7 @@ class Requester:
             seconds_between_requests=self.__seconds_between_requests,
             seconds_between_writes=self.__seconds_between_writes,
             lazy=self.__lazy,
+            api_version=self.__apiVersion,
         )
 
     @property
@@ -576,9 +649,7 @@ class Requester:
         :return: new Requester instance
 
         """
-        kwargs = self.kwargs
-        kwargs.update(auth=auth)
-        return Requester(**kwargs)
+        return self.__withArguments(auth=auth)
 
     @property
     def is_lazy(self) -> bool:
@@ -588,18 +659,57 @@ class Requester:
     def is_not_lazy(self) -> bool:
         return not self.__lazy
 
-    def withLazy(self, lazy: bool) -> Requester:
+    def withLazy(self, lazy: Opt[bool]) -> Requester:
         """
         Create a new requester instance with identical configuration but the given lazy setting.
 
-        :param lazy: completable objects created from this instance are lazy, as well as completable objects created
-            from those, and so on
-        :return: new Requester instance
+        :param lazy: if True, completable objects created from this instance are lazy, as well as completable objects
+            created from those, and so on.
+        :return: new Requester instance if is_defined(lazy) and lazy != self.is_lazy, this instance otherwise
 
         """
-        kwargs = self.kwargs
-        kwargs.update(lazy=lazy)
-        return Requester(**kwargs)
+        if is_undefined(lazy) or self.is_lazy == lazy:
+            return self
+
+        return self.__withArguments(lazy=lazy)
+
+    @property
+    def api_version(self) -> str | None:
+        return self.__apiVersion
+
+    def withApiVersion(self, api_version: str | None) -> Requester:
+        """
+        Create a new requester instance with identical configuration but the given API version setting.
+
+        :param api_version: string, GitHub API version to use (see https://docs.github.com/en/rest/about-the-rest-
+            api/api-versions). Note that some PyGithub methods might downgrade this version if it is not supported by
+            the implementation. Set to None to not specify any version
+        :return: new Requester instance if is_defined(lazy) and lazy != self.is_lazy, this instance otherwise
+
+        """
+        if api_version == self.api_version:
+            return self
+
+        return self.__withArguments(api_version=api_version)
+
+    def __withArguments(self, **kwargs: Any) -> Requester:
+        requester = Requester(**{**self.kwargs, **kwargs})
+        # rate limits are bound to the authentication and the server, none of the other arguments affect them
+        if not kwargs.keys() & {"auth", "base_url"}:
+            requester.useCurrentRateLimits(self)
+        return requester
+
+    def useCurrentRateLimits(self, requester: Requester) -> None:
+        """
+        Make this requester share :attr:`current_rate_limits` with the given requester, dropping its own known values.
+
+        Rate limits are bound to the authentication and the server, so only use this with a requester of the same
+        authentication and base url.
+
+        :param requester: requester to share rate limits with
+
+        """
+        self.__rate_limit_resources = requester.__rate_limit_resources
 
     def requestJsonAndCheck(
         self,
@@ -619,16 +729,20 @@ class Requester:
         :raises: :class:`GithubException` for error status codes
 
         """
-        return self.__check(
-            *self.requestJson(
-                verb,
-                url,
-                parameters,
-                headers,
-                input,
-                self.__customConnection(url),
-                follow_302_redirect=follow_302_redirect,
-            )
+        return self.__postProcess(
+            verb,
+            url,
+            *self.__check(
+                *self.requestJson(
+                    verb,
+                    url,
+                    parameters,
+                    headers,
+                    input,
+                    self.__customConnection(url),
+                    follow_302_redirect=follow_302_redirect,
+                )
+            ),
         )
 
     def requestMultipartAndCheck(
@@ -648,7 +762,11 @@ class Requester:
         :raises: :class:`GithubException` for error status codes
 
         """
-        return self.__check(*self.requestMultipart(verb, url, parameters, headers, input, self.__customConnection(url)))
+        return self.__postProcess(
+            verb,
+            url,
+            *self.__check(*self.requestMultipart(verb, url, parameters, headers, input, self.__customConnection(url))),
+        )
 
     def requestBlobAndCheck(
         self,
@@ -668,7 +786,11 @@ class Requester:
         :raises: :class:`GithubException` for error status codes
 
         """
-        return self.__check(*self.requestBlob(verb, url, parameters, headers, input, self.__customConnection(url)))
+        return self.__postProcess(
+            verb,
+            url,
+            *self.__check(*self.requestBlob(verb, url, parameters, headers, input, self.__customConnection(url))),
+        )
 
     @classmethod
     def paths_of_dict(cls, d: dict) -> dict:
@@ -852,8 +974,16 @@ class Requester:
             raise self.createException(status, responseHeaders, data)
         return responseHeaders, data
 
+    def __postProcess(
+        self, verb: str, url: str, responseHeaders: dict[str, Any], data: Any
+    ) -> tuple[dict[str, Any], Any]:
+        # make GET url available as "url" attribute
+        if verb == "GET" and isinstance(data, dict) and "url" not in data:
+            data["url"] = url
+        return responseHeaders, data
+
     @classmethod
-    def __hostnameHasDomain(cls, hostname: str, domain_or_domains: str | tuple[str, ...]) -> bool:
+    def __hostnameHasDomain(cls, hostname: str, domain_or_domains: str | list[str]) -> bool:
         if isinstance(domain_or_domains, str):
             if hostname == domain_or_domains:
                 return True
@@ -865,14 +995,11 @@ class Requester:
         o = urllib.parse.urlparse(url)
         assert o.hostname is not None
         if o.hostname == self.__hostname:
-            prefixes = [self.__prefix, self.__graphql_prefix, "/api/", "/login/oauth"]
+            prefixes = [self.__prefix, self.__graphql_prefix, "/api/", "/login/oauth", "/storage/releases/"]
             assert o.path.startswith(tuple(prefixes)), o.path
             assert o.port == self.__port, o.port
         else:
-            if self.__base_url == Consts.DEFAULT_BASE_URL:
-                assert self.__hostnameHasDomain(o.hostname, ("github.com", "githubusercontent.com")), o.hostname
-            else:
-                assert self.__hostnameHasDomain(o.hostname, self.__hostname), o.hostname
+            assert self.__hostnameHasDomain(o.hostname, self.__domains), o.hostname
 
     def __customConnection(self, url: str) -> HTTPRequestsConnectionClass | HTTPSRequestsConnectionClass | None:
         cnx: HTTPRequestsConnectionClass | HTTPSRequestsConnectionClass | None = None
@@ -919,7 +1046,7 @@ class Requester:
         exc = GithubException.GithubException
         if status == 401 and lc_message == "bad credentials":
             exc = GithubException.BadCredentialsException
-        elif status == 401 and Consts.headerOTP in headers and re.match(r".*required.*", headers[Consts.headerOTP]):
+        elif status == 401 and Consts.headerOTP in headers and "required" in headers[Consts.headerOTP]:
             exc = GithubException.TwoFactorException
         elif status == 403 and lc_message.startswith("missing or invalid user agent string"):
             exc = GithubException.BadUserAgentException
@@ -1147,7 +1274,7 @@ class Requester:
 
         status, responseHeaders, output = self.__requestEncode(cnx, verb, url, parameters, headers, file_like, encode)
         if isinstance(output, str):
-            return self.__check(status, responseHeaders, output)
+            return self.__postProcess(verb, url, *self.__check(status, responseHeaders, output))
         raise ValueError("requestMemoryBlobAndCheck() Expected a str, should never happen")
 
     def __requestEncode(
@@ -1171,6 +1298,8 @@ class Requester:
         if self.__auth is not None:
             self.__auth.authentication(requestHeaders)
         requestHeaders["User-Agent"] = self.__userAgent
+        if self.__apiVersion is not None:
+            requestHeaders[Consts.headerApiVersion] = self.__apiVersion
 
         url = self.__makeAbsoluteUrl(url)
         url = Requester.add_parameters_to_url(url, parameters)
@@ -1194,9 +1323,13 @@ class Requester:
         if Consts.headerRateReset in responseHeaders:
             # ints expected but sometimes floats returned: https://github.com/PyGithub/PyGithub/pull/2697
             self.rate_limiting_resettime = int(float(responseHeaders[Consts.headerRateReset]))
+        if Consts.headerRateResource in responseHeaders:
+            self.__rate_limit_resources[responseHeaders[Consts.headerRateResource]] = rate_limit_from_headers(
+                responseHeaders
+            )
 
         if Consts.headerOAuthScopes in responseHeaders:
-            self.oauth_scopes = responseHeaders[Consts.headerOAuthScopes].split(", ")
+            self._oauth_scopes = responseHeaders[Consts.headerOAuthScopes].split(", ")
 
         self.DEBUG_ON_RESPONSE(status, responseHeaders, output if isinstance(output, str) else "stream")
 
@@ -1249,31 +1382,39 @@ class Requester:
                         f"Github server redirected from host {self.__hostname} to {o.hostname}, "
                         f"please correct your Github server URL via base_url: Github(base_url=...)"
                     )
-                if o.path == url:
+                # follow the full location, including its query string (e.g. parameters of a paginated list)
+                path = self.__makeAbsoluteUrl(location)
+                if path == url:
                     port = ":" + str(self.__port) if self.__port is not None else ""
                     requested_location = f"{self.__scheme}://{self.__hostname}{port}{url}"
+                    if location == requested_location:
+                        # following this redirection would request the same location again, endlessly
+                        raise RuntimeError(
+                            f"Github server redirected {requested_location} to itself, "
+                            f"stopped following this recursive redirection"
+                        )
                     raise RuntimeError(
                         f"Requested {requested_location} but server redirected to {location}, "
                         f"you may need to correct your Github server URL "
                         f"via base_url: Github(base_url=...)"
                     )
                 if self._logger.isEnabledFor(logging.INFO):
-                    self._logger.info(f"Following Github server redirection from {url} to {o.path}")
-                return self.__requestRaw(original_cnx, verb, o.path, requestHeaders, input, stream=stream)
+                    self._logger.info(f"Following Github server redirection from {url} to {path}")
+                return self.__requestRaw(original_cnx, verb, path, requestHeaders, input, stream=stream)
             if status == 302 and follow_302_redirect and "location" in responseHeaders:
                 location = responseHeaders["location"]
                 o = urllib.parse.urlparse(location)
                 cnx = self.__customConnection(location)
                 path = self.__makeAbsoluteUrl(location)
                 if self._logger.isEnabledFor(logging.DEBUG):
-                    self._logger.debug(f"Following Github server redirection (302) from {url} to {o.path}")
+                    self._logger.debug(f"Following Github server redirection (302) from {url} to {path}")
                 # remove auth to not leak authentication to redirection location
                 if o.hostname != self.__hostname:
                     requestHeaders = {k: v for k, v in requestHeaders.items() if k != "Authorization"}
                 return self.__requestRaw(
                     cnx, verb, path, requestHeaders, input, stream=stream, follow_302_redirect=True
                 )
-            return status, responseHeaders, output
+            return status or 0, responseHeaders, output
         finally:
             # we record the time of this request after it finished
             # to defer next request starting from this request's end, not start
@@ -1284,7 +1425,7 @@ class Requester:
         # and self.__seconds_between_writes seconds have passed since last write request (if verb refers to a write).
         # Uses self.__last_requests.
         requests = self.__last_requests.values()
-        writes = [l for v, l in self.__last_requests.items() if v != "GET"]
+        writes = [last for method, last in self.__last_requests.items() if method != "GET"]
 
         last_request = max(requests) if requests else 0
         last_write = max(writes) if writes else 0

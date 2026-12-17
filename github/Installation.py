@@ -23,6 +23,7 @@
 # Copyright 2024 Jirka Borovec <6035284+Borda@users.noreply.github.com>        #
 # Copyright 2024 Min RK <benjaminrk@gmail.com>                                 #
 # Copyright 2025 Enrico Minack <github@enrico.minack.dev>                      #
+# Copyright 2026 Enrico Minack <github@enrico.minack.dev>                      #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -47,6 +48,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
+import github.Auth
 import github.Authorization
 import github.Event
 import github.Gist
@@ -60,7 +62,6 @@ import github.Plan
 import github.Repository
 import github.UserKey
 from github import Consts
-from github.Auth import AppAuth
 from github.GithubObject import Attribute, NonCompletableGithubObject, NotSet
 from github.PaginatedList import PaginatedList
 from github.Requester import Requester
@@ -69,6 +70,7 @@ if TYPE_CHECKING:
     from github.MainClass import Github
     from github.NamedUser import NamedUser
     from github.Organization import Organization
+    from github.Repository import Repository
 
 INTEGRATION_PREVIEW_HEADERS = {"Accept": Consts.mediaTypeIntegrationPreview}
 
@@ -96,7 +98,7 @@ class Installation(NonCompletableGithubObject):
 
         auth = self._requester.auth if self._requester is not None else None
         # Usually, an Installation is created from a Requester with App authentication
-        if isinstance(auth, AppAuth):
+        if isinstance(auth, github.Auth.AppAuth):
             # But the installation has to authenticate as an installation (e.g. for get_repos())
             auth = auth.get_installation_auth(self.id, requester=self._requester)
             self._requester = self._requester.withAuth(auth)
@@ -224,16 +226,20 @@ class Installation(NonCompletableGithubObject):
     def get_github_for_installation(self) -> Github:
         return github.Github(**self._requester.kwargs)
 
-    def get_repos(self) -> PaginatedList[github.Repository.Repository]:
+    def get_repos(self) -> PaginatedList[Repository]:
         """
-        :calls: `GET /installation/repositories <https://docs.github.com/en/rest/reference/integrations/installations#list-repositories>`_
+        :calls: `GET /installation/repositories <https://docs.github.com/en/rest/apps/installations#list-repositories-accessible-to-the-app-installation>`_
+        :calls: `GET /user/installations/{installation_id}/repositories <https://docs.github.com/en/rest/apps/installations#list-repositories-accessible-to-the-user-access-token>`_
         """
         url_parameters: dict[str, Any] = {}
+        url = "/installation/repositories"
+        if isinstance(self._requester.auth, github.Auth.AppUserAuth):
+            url = f"/user/installations/{self.id}/repositories"
 
         return PaginatedList(
             contentClass=github.Repository.Repository,
             requester=self._requester,
-            firstUrl="/installation/repositories",
+            firstUrl=url,
             firstParams=url_parameters,
             headers=INTEGRATION_PREVIEW_HEADERS,
             list_item="repositories",

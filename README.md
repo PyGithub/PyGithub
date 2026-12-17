@@ -7,7 +7,7 @@
 [![Slack](https://img.shields.io/badge/Slack%20channel-%20%20-blue.svg)](https://join.slack.com/t/pygithub-project/shared_invite/zt-duj89xtx-uKFZtgAg209o6Vweqm8xeQ)
 [![Open Source Helpers](https://www.codetriage.com/pygithub/pygithub/badges/users.svg)](https://www.codetriage.com/pygithub/pygithub)
 [![codecov](https://codecov.io/gh/PyGithub/PyGithub/branch/master/graph/badge.svg)](https://codecov.io/gh/PyGithub/PyGithub)
-[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
+[![Code style: ruff](https://img.shields.io/badge/Code_style-ruff-blue.svg)](https://github.com/astral-sh/ruff)
 
 PyGitHub is a Python library to access the [GitHub REST API].
 This library enables you to manage [GitHub] resources such as repositories, user profiles, and organizations in your Python applications.
@@ -19,6 +19,28 @@ This library enables you to manage [GitHub] resources such as repositories, user
 
 ```bash
 pip install PyGithub
+```
+
+PyGithub uses [requests] to communicate with the [GitHub REST API]. It also works with [niquests], which takes precedence
+once installed. You can install [niquests] along with PyGithub as:
+
+```bash
+pip install PyGithub[niquests]
+```
+
+[requests]: https://pypi.org/project/requests/
+[niquests]: https://pypi.org/project/niquests/
+
+Creating or updating secrets requires installing PyGithub with encryption support:
+
+```bash
+pip install PyGithub[encryption]
+```
+
+Authenticating as a GitHub App with a private key requires installing PyGithub with JWT support:
+
+```bash
+pip install PyGithub[jwt]
 ```
 
 ## Simple Demo

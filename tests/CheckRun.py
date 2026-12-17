@@ -72,6 +72,12 @@ class CheckRun(Framework.TestCase):
         self.assertEqual(self.check_run.url, "https://api.github.com/repos/PyGithub/PyGithub/check-runs/34942661139")
         self.assertEqual(repr(self.check_run), 'CheckRun(id=34942661139, conclusion="success")')
 
+    def testLazyAttributes(self):
+        run = self.g.withLazy(True).get_repo("lazy/repo").get_check_run(42)
+        self.assertEqual(str(run), "CheckRun(id=42, conclusion=None)")
+        self.assertEqual(run.id, 42)
+        self.assertEqual(run.url, "/repos/lazy/repo/check-runs/42")
+
     def testCheckRunOutputAttributes(self):
         check_run_output = self.repo.get_check_run(1039891917).output
         self.assertEqual(check_run_output.title, "test (Python 3.6)")
@@ -203,15 +209,19 @@ class CheckRun(Framework.TestCase):
         self.assertEqual(check_run.name, "completed_check_run")
         self.assertEqual(check_run.head_sha, "0283d46537193f1fed7d46859f15c5304b9836f9")
         self.assertEqual(check_run.status, "completed")
-        self.assertEqual(
-            check_run.started_at,
-            datetime(2020, 10, 20, 10, 30, 29, tzinfo=timezone.utc),
-        ),
+        (
+            self.assertEqual(
+                check_run.started_at,
+                datetime(2020, 10, 20, 10, 30, 29, tzinfo=timezone.utc),
+            ),
+        )
         self.assertEqual(check_run.conclusion, "success")
-        self.assertEqual(
-            check_run.completed_at,
-            datetime(2020, 10, 20, 11, 30, 50, tzinfo=timezone.utc),
-        ),
+        (
+            self.assertEqual(
+                check_run.completed_at,
+                datetime(2020, 10, 20, 11, 30, 50, tzinfo=timezone.utc),
+            ),
+        )
         self.assertEqual(check_run.output.annotations_count, 2)
 
     def testUpdateCheckRunSuccess(self):

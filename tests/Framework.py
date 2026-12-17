@@ -33,10 +33,13 @@
 # Copyright 2023 Jonathan Leitschuh <jonathan.leitschuh@gmail.com>             #
 # Copyright 2023 Trim21 <trim21.me@gmail.com>                                  #
 # Copyright 2023 chantra <chantra@users.noreply.github.com>                    #
+# Copyright 2025 Alex Olieman <alex@olieman.net>                               #
 # Copyright 2025 Enrico Minack <github@enrico.minack.dev>                      #
 # Copyright 2025 Maja Massarini <2678400+majamassarini@users.noreply.github.com>#
 # Copyright 2025 Matej Focko <mfocko@users.noreply.github.com>                 #
 # Copyright 2025 Neel Malik <41765022+neel-m@users.noreply.github.com>         #
+# Copyright 2026 Enrico Minack <github@enrico.minack.dev>                      #
+# Copyright 2026 Hugo van Kemenade <1324225+hugovk@users.noreply.github.com>   #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -58,22 +61,29 @@
 
 from __future__ import annotations
 
-import base64
 import contextlib
-import io
+import functools
+import importlib.util
 import json
 import os
 import traceback
 import unittest
 import warnings
-from io import BytesIO
+from collections.abc import Generator
+from dataclasses import dataclass
+from typing import Any
+from urllib.parse import urlsplit
 
-import responses
-from requests.structures import CaseInsensitiveDict
-from urllib3.util import Url
+import vcr
+import vcr.cassette
+from vcr.matchers import read_body, requests_match
+from vcr.stubs import VCRConnection
 
 import github
 from github import Consts
+from github.requestlib import CaseInsensitiveDict
+
+from . import VcrSerializer
 
 APP_PRIVATE_KEY = """
 -----BEGIN RSA PRIVATE KEY-----
@@ -93,258 +103,223 @@ eatdM6f/XVqWp8uPT9RggUV9TjppJobYGT2WrWJMkYw=
 -----END RSA PRIVATE KEY-----
 """
 
+# Signing JWTs with a private key requires the optional dependency PyJWT (PyGithub[jwt])
+jwt_available = importlib.util.find_spec("jwt") is not None
+requires_jwt = unittest.skipUnless(jwt_available, "requires PyJWT, install PyGithub[jwt]")
+requires_no_jwt = unittest.skipIf(jwt_available, "tests behaviour without PyJWT")
 
-def readLine(file_):
-    line = file_.readline()
-    if isinstance(line, bytes):
-        line = line.decode("utf-8")
-    return line.strip()
-
-
-class FakeHttpResponse:
-    def __init__(self, status, headers, output):
-        self.status = status
-        self.__headers = headers
-        self.__output = output
-
-    def getheaders(self):
-        return self.__headers
-
-    def read(self):
-        return self.__output
-
-    def iter_content(self, chunk_size=1):
-        return iter([self.__output[i : i + chunk_size] for i in range(0, len(self.__output), chunk_size)])
-
-    def raise_for_status(self):
-        pass
+# Creating or updating secrets requires optional dependency PyNaCl via encryption support (PyGithub[encryption])
+nacl_available = importlib.util.find_spec("nacl") is not None
+requires_nacl = unittest.skipUnless(nacl_available, "requires PyNaCl, install PyGithub[encryption]")
+requires_no_nacl = unittest.skipIf(nacl_available, "tests behaviour without PyNaCl")
 
 
-def fixAuthorizationHeader(headers):
-    if "Authorization" in headers:
-        if headers["Authorization"].endswith("ZmFrZV9sb2dpbjpmYWtlX3Bhc3N3b3Jk"):
-            # This special case is here to test the real Authorization header
-            # sent by PyGithub. It would have avoided issue https://github.com/jacquev6/PyGithub/issues/153
-            # because we would have seen that Python 3 was not generating the same
-            # header as Python 2
-            pass
-        elif headers["Authorization"].startswith("token "):
-            headers["Authorization"] = "token private_token_removed"
-        elif headers["Authorization"].startswith("Basic "):
-            headers["Authorization"] = "Basic login_and_password_removed"
-        elif headers["Authorization"].startswith("Bearer "):
-            headers["Authorization"] = "Bearer jwt_removed"
+@dataclass
+class Request:
+    protocol: str
+    verb: str
+    host: str
+    port: int | None
+    url: str
+    request_headers: dict[str, Any]
+    input: Any
+
+    def with_response(self, status: int, response_headers: dict[str, Any], output: bytes) -> RequestResponse:
+        return RequestResponse(
+            self.protocol,
+            self.verb,
+            self.host,
+            self.port,
+            self.url,
+            self.request_headers,
+            self.input,
+            status,
+            response_headers,
+            output,
+        )
 
 
-class RecordingConnection:
-    __openFile = None
+@dataclass
+class RequestResponse(Request):
+    protocol: str
+    verb: str
+    host: str
+    port: int | None
+    url: str
+    request_headers: dict[str, Any]
+    input: Any
+    status: int
+    response_headers: dict[str, Any]
+    output: bytes
 
-    @staticmethod
-    def setOpenFile(func):
-        RecordingConnection.__openFile = func
 
-    def __init__(self, protocol, host, port, *args, **kwds):
-        self.__file = self.__openFile("w")
-        # write operations make the assumption that the file is not in binary mode
-        assert isinstance(self.__file, io.TextIOBase)
-        self.__protocol = protocol
-        self.__host = host
-        self.__port = port
+class OrderedCassette(vcr.cassette.Cassette):
+    """
+    Same as vcrpy's ``Cassette``, but only ever considers the next not-yet-played interaction as a candidate match,
+    instead of searching the whole cassette for any not-yet-played interaction that matches.
+
+    vcrpy's default behavior replays same-shaped requests in recording order (since
+    it always returns the earliest unplayed match), but happily serves requests out of order
+    relative to *other*, differently-shaped requests -- e.g. cassette [A, B, C] replays fine as
+    [B, A, C] as long as each of A, B, C individually matches something unplayed. That would let a
+    refactor that accidentally reorders API calls pass silently. Requiring an exact match against
+    the next interaction turns that into a hard ``CannotOverwriteExistingCassetteException``.
+
+    """
+
+    def _responses(self, request):
+        request = self._before_record_request(request)
+        for index, (stored_request, response) in enumerate(self.data):
+            if self.play_counts[index] == 0:
+                if requests_match(request, stored_request, self._match_on):
+                    yield index, response
+                return
+
+
+class OrderedVCR(vcr.VCR):
+    def _use_cassette(self, with_current_defaults=False, **kwargs):
+        if with_current_defaults:
+            config = self.get_merged_config(**kwargs)
+            return OrderedCassette.use(**config)
+        args_getter = functools.partial(self.get_merged_config, **kwargs)
+        return OrderedCassette.use_arg_getter(args_getter)
+
+
+def request_body(request, recorded):
+    actual_body = read_body(request) or b""
+    recorded_body = read_body(recorded) or b""
+    try:
+        # Normalize key order and whitespace, but keep types distinct (true != 1 != 1.0),
+        # which comparing the decoded values with == would not.
+        actual_value = json.dumps(json.loads(actual_body), sort_keys=True)
+        recorded_value = json.dumps(json.loads(recorded_body), sort_keys=True)
+    except ValueError:
+        # The replay format stores non-JSON bodies on a single line.
+        actual_value = VcrSerializer._body_to_input_line(actual_body)
+        recorded_value = VcrSerializer._body_to_input_line(recorded_body)
+    assert actual_value == recorded_value, f"Request body differs: {actual_value!r} != {recorded_value!r}"
+
+
+# Headers as PyGithub sends them: without those added by requests / niquests, see VcrSerializer.TRANSPORT_HEADERS.
+def _comparable_headers(headers):
+    result = {}
+    for name, value in headers.items():
+        name = name.lower()
+        value = value[0] if isinstance(value, (list, tuple)) else value
+        value = value.decode("latin-1") if isinstance(value, bytes) else str(value)
+        if VcrSerializer.isTransportHeader(name, value):
+            continue
+        result[name] = value
+    if "authorization" in result:
+        # mask credentials the same way the replay data does
+        masked = {"Authorization": result["authorization"]}
+        VcrSerializer.fixAuthorizationHeader(masked)
+        result["authorization"] = masked["Authorization"]
+    return result
+
+
+def request_headers(request, recorded):
+    actual_headers = _comparable_headers(request.headers)
+    recorded_headers = _comparable_headers(recorded.headers)
+    # requests / niquests add Content-Length to every request with a body, which older replay data does not
+    # contain; PyGithub sets it itself for uploads, so compare it whenever it is recorded
+    if "content-length" not in recorded_headers:
+        actual_headers.pop("content-length", None)
+    # dicts compare regardless of header order
+    if actual_headers != recorded_headers:
+        differing = {
+            name: (actual_headers.get(name), recorded_headers.get(name))
+            for name in sorted(actual_headers.keys() | recorded_headers.keys())
+            if actual_headers.get(name) != recorded_headers.get(name)
+        }
+        raise AssertionError(
+            f"Request headers differ: {dict(sorted(actual_headers.items()))!r} != "
+            f"{dict(sorted(recorded_headers.items()))!r}, (sent, recorded): {differing!r}"
+        )
+
+
+# A single VCR instance, shared across all tests: it patches http.client/urllib3 generically
+# enough that it transparently intercepts both "requests" and "niquests" traffic (see
+# https://niquests.readthedocs.io/en/latest/community/extensions.html), unlike "responses",
+# which required fooling it into believing niquests IS requests via sys.modules aliasing.
+# OrderedVCR additionally enforces that requests are replayed in exactly the order they were
+# recorded (see OrderedCassette above).
+_vcr = OrderedVCR(
+    serializer="pygithub-replaydata",
+    record_mode="none",
+    match_on=("method", "scheme", "host", "port", "path", "query", "request_headers", "request_body"),
+)
+_vcr.register_matcher("request_headers", request_headers)
+_vcr.register_matcher("request_body", request_body)
+_vcr.register_serializer("pygithub-replaydata", VcrSerializer)
+_vcr.register_persister(VcrSerializer.Utf8FilesystemPersister)
+
+
+# urllib3-future >= 2.25.902 (niquests) peeks into an idle pooled connection for unsolicited data
+# before reusing it (``HTTPConnection.peek_and_react``). vcrpy's connection stubs inherit that
+# method, but during playback it runs against vcrpy's ``VCRFakeSocket`` (fails on missing
+# ``gettimeout()``, or on Windows on ``select()`` of a non-socket) and the stub's ``_protocol``
+# (which vcrpy uses for the URL scheme string). Like vcrpy's own ``is_connection_dropped`` patch,
+# report an idle connection during playback and peek into the real connection while recording.
+def _vcrConnectionPeekAndReact(self: VCRConnection, *args: Any, **kwargs: Any) -> bool:
+    if getattr(self.real_connection, "sock", None) is None:
+        return False
+    return self.real_connection.peek_and_react(*args, **kwargs)
+
+
+if not hasattr(VCRConnection, "peek_and_react"):
+    VCRConnection.peek_and_react = _vcrConnectionPeekAndReact  # type: ignore[attr-defined]
+
+
+class CassetteConnection:
+    """
+    Base for the classes injected via ``Requester.injectConnectionClasses``.
+
+    All the actual HTTP interception (matching, recording, replaying) is done by ``vcrpy``,
+    patched in transparently underneath ``self._realConnection`` (an unmodified
+    ``HTTP[S]RequestsConnectionClass``, i.e. the real ``requests``/``niquests`` ``Session``).
+    The only thing this class does is make sure the *correct* cassette -- matching the
+    currently running setUp/test/tearDown method, or a ``replayData()`` override -- is active
+    before the connection is used, mirroring how many real requests happen to reuse a
+    single connection per test (``Requester.__persist`` is disabled while testing, so a new
+    connection is created for every single HTTP request).
+
+    """
+
+    def __init__(self, host, port, *args, **kwds):
+        BasicTestCase.ensureCassette()
         self.__cnx = self._realConnection(host, port, *args, **kwds)
-        self.__stream = False
 
     @property
     def host(self):
-        return self.__host
+        return self.__cnx.host
 
     def request(self, verb, url, input, headers, stream=False):
-        self.__cnx.request(verb, url, input, headers)
-        self.__stream = stream
-        # fixAuthorizationHeader changes the parameter directly to remove Authorization token.
-        # however, this is the real dictionary that *will be sent* by "requests",
-        # since we are writing here *before* doing the actual request.
-        # So we must avoid changing the real "headers" or this create this:
-        # https://github.com/PyGithub/PyGithub/pull/664#issuecomment-389964369
-        # https://github.com/PyGithub/PyGithub/issues/822
-        # Since it's dict[str, str], a simple copy is enough.
-        anonymous_headers = headers.copy()
-        fixAuthorizationHeader(anonymous_headers)
-        self.__writeLine(self.__protocol)
-        self.__writeLine(verb)
-        self.__writeLine(self.__host)
-        self.__writeLine(self.__port)
-        self.__writeLine(url)
-        self.__writeLine(anonymous_headers)
-        self.__writeLine(str(input).replace("\n", "").replace("\r", ""))
+        self.__cnx.request(verb, url, input, headers, stream=stream)
 
     def getresponse(self):
-        res = self.__cnx.getresponse()
-
-        status = res.status
-        headers = res.getheaders()
-        output = res if self.__stream else res.read()
-
-        self.__writeLine(status)
-        self.__writeLine(list(headers))
-        if self.__stream:
-            chunks = [chunk for chunk in output.iter_content(chunk_size=64)]
-            output = b"".join(chunks)
-            for chunk in chunks:
-                self.__writeLine(base64.b64encode(chunk).decode("ascii"))
-            self.__writeLine("")
-        else:
-            self.__writeLine(output)
-        self.__writeLine("")
-
-        return FakeHttpResponse(status, headers, output)
+        return self.__cnx.getresponse()
 
     def close(self):
         return self.__cnx.close()
 
-    def __writeLine(self, line):
-        self.__file.write(str(line) + "\n")
 
-
-class RecordingHttpConnection(RecordingConnection):
+class CassetteHttpConnection(CassetteConnection):
     _realConnection = github.Requester.HTTPRequestsConnectionClass
 
-    def __init__(self, *args, **kwds):
-        super().__init__("http", *args, **kwds)
 
-
-class RecordingHttpsConnection(RecordingConnection):
+class CassetteHttpsConnection(CassetteConnection):
     _realConnection = github.Requester.HTTPSRequestsConnectionClass
-
-    def __init__(self, *args, **kwds):
-        super().__init__("https", *args, **kwds)
-
-
-class ReplayingConnection:
-    __openFile = None
-
-    @staticmethod
-    def setOpenFile(func):
-        ReplayingConnection.__openFile = func
-
-    def __init__(self, protocol, host, port, *args, **kwds):
-        self.__file = self.__openFile("r")
-        self.__protocol = protocol
-        self.__host = host
-        self.__port = port
-        self.__stream = False
-        self.response_headers = CaseInsensitiveDict()
-
-        self.__cnx = self._realConnection(host, port, *args, **kwds)
-
-    @property
-    def host(self):
-        return self.__host
-
-    def request(
-        self,
-        verb,
-        url,
-        input,
-        headers,
-        stream: bool = False,
-    ):
-        port = self.__port if self.__port else 443 if self.__protocol == "https" else 80
-        full_url = Url(scheme=self.__protocol, host=self.__host, port=port, path=url)
-
-        response_headers = self.response_headers.copy()
-        responses.add_callback(
-            method=verb,
-            url=full_url.url,
-            callback=lambda request: self.__request_callback(verb, full_url.url, response_headers),
-        )
-
-        self.__stream = stream
-        self.__cnx.request(verb, url, input, headers, stream=stream)
-
-    def __readNextRequest(self, verb, url, input, headers):
-        fixAuthorizationHeader(headers)
-        assert self.__protocol == readLine(self.__file)
-        assert verb == readLine(self.__file)
-        assert self.__host == readLine(self.__file)
-        assert str(self.__port) == readLine(self.__file)
-        assert self.__splitUrl(url) == self.__splitUrl(readLine(self.__file))
-        assert headers == eval(readLine(self.__file))
-        expectedInput = readLine(self.__file)
-        if isinstance(input, str):
-            trInput = input.replace("\n", "").replace("\r", "")
-            if input.startswith("{"):
-                assert expectedInput.startswith("{"), expectedInput
-                assert json.loads(trInput) == json.loads(expectedInput)
-            else:
-                assert trInput == expectedInput
-        else:
-            # for non-string input (e.g. upload asset), let it pass.
-            pass
-
-    def __splitUrl(self, url):
-        splitedUrl = url.split("?")
-        if len(splitedUrl) == 1:
-            return splitedUrl
-        assert len(splitedUrl) == 2
-        base, qs = splitedUrl
-        return (base, sorted(qs.split("&")))
-
-    def __request_callback(self, request, uri, response_headers):
-        self.__readNextRequest(self.__cnx.verb, self.__cnx.url, self.__cnx.input, self.__cnx.headers)
-
-        status = int(readLine(self.__file))
-        self.response_headers = CaseInsensitiveDict(eval(readLine(self.__file)))
-        if self.__stream:
-            output = BytesIO()
-            while True:
-                line = readLine(self.__file)
-                if not line:
-                    break
-                output.write(base64.b64decode(line))
-            output = output.getvalue()
-        else:
-            output = bytearray(readLine(self.__file), "utf-8")
-        readLine(self.__file)
-
-        # make a copy of the headers and remove the ones that interfere with the response handling
-        adding_headers = CaseInsensitiveDict(self.response_headers)
-        adding_headers.pop("content-length", None)
-        adding_headers.pop("transfer-encoding", None)
-        adding_headers.pop("content-encoding", None)
-
-        response_headers.update(adding_headers)
-
-        return [status, response_headers, output]
-
-    def getresponse(self):
-        response = self.__cnx.getresponse()
-
-        # restore original headers to the response
-        response.headers = self.response_headers
-
-        return response
-
-    def close(self):
-        self.__cnx.close()
-
-
-class ReplayingHttpConnection(ReplayingConnection):
-    _realConnection = github.Requester.HTTPRequestsConnectionClass
-
-    def __init__(self, *args, **kwds):
-        super().__init__("http", *args, **kwds)
-
-
-class ReplayingHttpsConnection(ReplayingConnection):
-    _realConnection = github.Requester.HTTPSRequestsConnectionClass
-
-    def __init__(self, *args, **kwds):
-        super().__init__("https", *args, **kwds)
 
 
 class BasicTestCase(unittest.TestCase):
     recordMode = False
     replayDataFolder = os.path.join(os.path.dirname(__file__), "ReplayData")
+
+    # The test currently running, i.e. the one whose stack `ensureCassette()` should inspect
+    # to resolve the active replay file. `CassetteConnection.__init__` cannot reach this any
+    # other way, since `Requester.injectConnectionClasses` only takes classes, not instances.
+    __activeInstance: BasicTestCase | None = None
 
     def __init__(self, methodName="runTest") -> None:
         super().__init__(methodName)
@@ -358,16 +333,22 @@ class BasicTestCase(unittest.TestCase):
     def setUp(self):
         super().setUp()
         self.__customFilename: str | None = None
-        self.__fileName = ""
-        self.__file = None
+        self.__cassettePath: str | None = None
+        self.__loadedCassettePaths: set[str] = set()
+        self.__cassetteCm = None
+        self.__cassette = None
+        self.__capturedRequests: list[RequestResponse] | None = None
+        self.__previousInteractions: list[tuple[Any, Any]] = []
+        self.__noRecord = False
+        BasicTestCase.__activeInstance = self
+
+        github.Requester.Requester.injectConnectionClasses(
+            CassetteHttpConnection,
+            CassetteHttpsConnection,
+        )
         if (
             self.recordMode
         ):  # pragma no cover (Branch useful only when recording new tests, not used during automated tests)
-            RecordingConnection.setOpenFile(self.__openFile)
-            github.Requester.Requester.injectConnectionClasses(
-                RecordingHttpConnection,
-                RecordingHttpsConnection,
-            )
             import GithubCredentials  # type: ignore
 
             self.oauth_token = (
@@ -380,16 +361,9 @@ class BasicTestCase(unittest.TestCase):
                 else None
             )
         else:
-            ReplayingConnection.setOpenFile(self.__openFile)
-            github.Requester.Requester.injectConnectionClasses(
-                ReplayingHttpConnection,
-                ReplayingHttpsConnection,
-            )
             self.oauth_token = github.Auth.Token("oauth_token")
             self.jwt = github.Auth.AppAuthToken("jwt")
             self.app_auth = github.Auth.AppAuth(123456, APP_PRIVATE_KEY)
-
-            responses.start()
 
     def setPerPage(self, per_page):
         self.per_page = per_page
@@ -420,10 +394,32 @@ class BasicTestCase(unittest.TestCase):
 
     def tearDown(self):
         super().tearDown()
-        responses.stop()
-        responses.reset()
-        self.__closeReplayFileIfNeeded(silent=self.thisTestFailed)
+        failed = self.thisTestFailed
+        self.__closeCassetteIfNeeded(silent=failed)
         github.Requester.Requester.resetConnectionClasses()
+        BasicTestCase.__activeInstance = None
+        if not self.recordMode and not failed:
+            self.__assertOwnReplayDataLoaded()
+
+    def __assertOwnReplayDataLoaded(self) -> None:
+        """
+        Replay data that the test (or its setUp) would load, but does not, because it sends no request.
+
+        Replay data that no test can load at all is detected statically by tests/ReplayDataFiles.py.
+        """
+        methods = [self._testMethodName]
+        # only a setUp defined by a test class (not the one of this framework) can load <Class>.setUp.txt
+        if any(
+            "setUp" in vars(cls)
+            for cls in type(self).__mro__
+            if issubclass(cls, BasicTestCase) and cls.__module__ != __name__
+        ):
+            methods.append("setUp")
+        for method in methods:
+            fileName = f"{self.__class__.__name__}.{method}.txt"
+            path = os.path.join(self.replayDataFolder, fileName)
+            if os.path.exists(path) and path not in self.__loadedCassettePaths:
+                self.fail(f"Replay data {fileName} is not used by {method}, remove it")
 
     def assertWarning(self, warning, expected):
         self.assertWarnings(warning, expected)
@@ -448,30 +444,165 @@ class BasicTestCase(unittest.TestCase):
         finally:
             self.__customFilename = previous
 
-    def __openFile(self, mode):
-        fileName = None
-        if self.__customFilename:
-            fileName = self.__customFilename
-        else:
-            for _, _, functionName, _ in traceback.extract_stack():
-                if functionName.startswith("test") or functionName == "setUp" or functionName == "tearDown":
-                    # because in class Hook(Framework.TestCase), method testTest calls Hook.test
-                    if functionName != "test":
-                        fileName = f"{self.__class__.__name__}.{functionName}.txt"
-        fileName = os.path.join(self.replayDataFolder, fileName) if fileName else None
-        if fileName != self.__fileName:
-            self.__closeReplayFileIfNeeded()
-            self.__fileName = fileName
-            self.__file = open(self.__fileName, mode, encoding="utf-8")
-        return self.__file
+    @contextlib.contextmanager
+    def captureRequests(self) -> Generator[list[RequestResponse]]:
+        requests: list[RequestResponse] = []
+        previous = self.__capturedRequests
+        self.__capturedRequests = requests
+        try:
+            yield requests
+        finally:
+            self.__capturedRequests = previous
 
-    def __closeReplayFileIfNeeded(self, silent=False):
-        if self.__file is not None:
+    @contextlib.contextmanager
+    def noRecord(self) -> Generator[None]:
+        """
+        While recording (``--record``), serve the requests made inside this block from the replay data
+        that was recorded before, instead of calling the Github API. The replayed interactions are written
+        to the new replay data like any other interaction.
+
+        Use this for requests that cannot be recorded again, for instance because they depend on a repository
+        that no longer exists, or because they change something (like adding a comment).
+        Outside of recording mode, this does nothing: requests are replayed as usual.
+        """
+        previous = self.__noRecord
+        self.__noRecord = True
+        try:
+            yield
+        finally:
+            self.__noRecord = previous
+
+    @classmethod
+    def ensureCassette(cls) -> None:
+        """
+        Called once per HTTP connection (i.e. once per request, connection reuse is disabled while testing) to make
+        sure the vcrpy cassette matching the currently running setUp/test/tearDown method -- or a ``replayData()``
+        override -- is the active one.
+        """
+        self = cls.__activeInstance
+        if self is not None:
+            self.__ensureCassette()
+
+    def __resolveFileName(self) -> str | None:
+        if self.__customFilename:
+            return self.__customFilename
+        fileName = None
+        for _, _, functionName, _ in traceback.extract_stack():
+            if functionName.startswith("test") or functionName == "setUp" or functionName == "tearDown":
+                # because in class Hook(Framework.TestCase), method testTest calls Hook.test
+                if functionName != "test":
+                    fileName = f"{self.__class__.__name__}.{functionName}.txt"
+        return fileName
+
+    def __ensureCassette(self) -> None:
+        fileName = self.__resolveFileName()
+        path = os.path.join(self.replayDataFolder, fileName) if fileName else None
+        if path == self.__cassettePath:
+            return
+        self.__closeCassetteIfNeeded()
+        self.__cassettePath = path
+        if path is None:
+            self.__previousInteractions = []
+            return
+        self.__loadedCassettePaths.add(path)
+        record_mode = "all" if self.recordMode else "none"
+        # vcrpy's "all" record mode never plays back existing interactions, but it still loads them
+        # from disk. drop_unused_requests makes it write only the interactions of this run, instead
+        # of keeping the stale ones.
+        cassetteCm = _vcr.use_cassette(path, record_mode=record_mode, drop_unused_requests=self.recordMode)
+        self.__cassette = cassetteCm.__enter__()
+        self.__cassetteCm = cassetteCm
+        # the interactions loaded from disk, which noRecord() serves while recording
+        self.__previousInteractions = (
+            list(zip(self.__cassette.requests, self.__cassette.responses)) if self.recordMode else []
+        )
+        # wired unconditionally (not just while captureRequests() is active) and exactly once per
+        # cassette: __recordInteraction() itself checks __capturedRequests, so this single wiring
+        # transparently reflects whatever captureRequests() call is active by the time each
+        # request actually happens, without ever double-wrapping play_response/append.
+        self.__wireCaptureHook(self.__cassette)
+
+    def __closeCassetteIfNeeded(self, silent=False):
+        if self.__cassetteCm is not None:
             if (
                 not self.recordMode and not silent
             ):  # pragma no branch (Branch useful only when recording new tests, not used during automated tests)
-                self.assertEqual(readLine(self.__file), "", self.__fileName)
-            self.__file.close()
+                self.assertTrue(
+                    self.__cassette.all_played,
+                    f"Not all replay data was used in {self.__cassettePath}",
+                )
+            self.__cassetteCm.__exit__(None, None, None)
+            self.__cassetteCm = None
+            self.__cassette = None
+
+    def __wireCaptureHook(self, cassette) -> None:
+        originalPlayResponse = cassette.play_response
+        originalAppend = cassette.append
+
+        def play_response(request):
+            response = originalPlayResponse(request)
+            self.__recordInteraction(request, response)
+            return response
+
+        def append(request, response):
+            originalAppend(request, response)
+            self.__recordInteraction(request, response)
+
+        originalCanPlay = cassette.can_play_response_for
+
+        def previous_index(request) -> int | None:
+            request = cassette._before_record_request(request)
+            for index, (stored, _) in enumerate(self.__previousInteractions):
+                if requests_match(request, stored, cassette._match_on):
+                    return index
+            return None
+
+        def can_play_response_for(request) -> bool:
+            if self.recordMode and self.__noRecord:  # pragma no cover (only used when recording)
+                if previous_index(request) is None:
+                    raise AssertionError(
+                        f"noRecord() has been used, but the existing replay data has no response for "
+                        f"{request.method} {request.uri}. Adjust the request to match the existing data, "
+                        f"or remove noRecord() to record new data."
+                    )
+                return True
+            return originalCanPlay(request)
+
+        def play_response_noRecord(request):
+            if self.recordMode and self.__noRecord:  # pragma no cover (only used when recording)
+                index = previous_index(request)
+                _, response = self.__previousInteractions.pop(index)
+                # keep the interaction in the new replay data
+                append(request, response)
+                return response
+            return play_response(request)
+
+        cassette.play_response = play_response_noRecord
+        cassette.can_play_response_for = can_play_response_for
+        cassette.append = append
+
+    def __recordInteraction(self, request, response) -> None:
+        if self.__capturedRequests is None:
+            return
+        parts = urlsplit(request.uri)
+        url = parts.path + (f"?{parts.query}" if parts.query else "")
+        response_headers = CaseInsensitiveDict(
+            {name: values[0] if isinstance(values, list) else values for name, values in response["headers"].items()},
+        )
+        self.__capturedRequests.append(
+            RequestResponse(
+                parts.scheme,
+                request.method,
+                parts.hostname,
+                parts.port,
+                url,
+                dict(request.headers),
+                request.body,
+                response["status"]["code"],
+                {k: v for k, v in response_headers.lower_items()},
+                response["body"]["string"],
+            ),
+        )
 
     def assertListKeyEqual(self, elements, key, expectedKeys):
         realKeys = [key(element) for element in elements]

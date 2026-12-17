@@ -10,8 +10,11 @@
 # Copyright 2024 Enrico Minack <github@enrico.minack.dev>                      #
 # Copyright 2024 Jirka Borovec <6035284+Borda@users.noreply.github.com>        #
 # Copyright 2024 Min RK <benjaminrk@gmail.com>                                 #
+# Copyright 2025 Aidan McNay <acm289@cornell.edu>                              #
 # Copyright 2025 Christoph Reiter <reiter.christoph@gmail.com>                 #
 # Copyright 2025 Enrico Minack <github@enrico.minack.dev>                      #
+# Copyright 2025 xmo-odoo <xmo@odoo.com>                                       #
+# Copyright 2026 Enrico Minack <github@enrico.minack.dev>                      #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -37,19 +40,18 @@ import urllib.parse
 import warnings
 from typing import Any
 
-import urllib3
-from typing_extensions import deprecated
-from urllib3 import Retry
-
 import github
 from github import Consts
 from github.Auth import AppAuth
+from github.compat import deprecated
 from github.GithubApp import GithubApp
 from github.GithubException import GithubException
 from github.Installation import Installation
 from github.InstallationAuthorization import InstallationAuthorization
 from github.PaginatedList import PaginatedList
+from github.RateLimitOverview import RateLimitOverview
 from github.Requester import Requester
+from github.requestlib import Retry
 
 
 class GithubIntegration:
@@ -87,6 +89,7 @@ class GithubIntegration:
         auth: AppAuth | None = None,
         # v3: set lazy = True as the default
         lazy: bool = False,
+        api_version: str | None = None,
     ) -> None:
         """
         :param integration_id: int deprecated, use auth=github.Auth.AppAuth(...) instead
@@ -106,6 +109,9 @@ class GithubIntegration:
         :param auth: authentication method
         :param lazy: completable objects created from this instance are lazy,
                      as well as completable objects created from those, and so on
+        :param api_version: string, GitHub API version to use (see https://docs.github.com/en/rest/about-the-rest-api/api-versions).
+                            Note that some PyGithub methods might downgrade this version if it is not supported by the implementation.
+                            Set to None to not specify any version
         """
         if integration_id is not None:
             assert isinstance(integration_id, (int, str)), integration_id
@@ -116,7 +122,7 @@ class GithubIntegration:
         assert user_agent is None or isinstance(user_agent, str), user_agent
         assert isinstance(per_page, int), per_page
         assert isinstance(verify, (bool, str)), verify
-        assert retry is None or isinstance(retry, int) or isinstance(retry, urllib3.util.Retry), retry
+        assert retry is None or isinstance(retry, int) or isinstance(retry, Retry), retry
         assert pool_size is None or isinstance(pool_size, int), pool_size
         assert seconds_between_requests is None or seconds_between_requests >= 0
         assert seconds_between_writes is None or seconds_between_writes >= 0
@@ -124,6 +130,7 @@ class GithubIntegration:
         assert Consts.MIN_JWT_EXPIRY <= jwt_expiry <= Consts.MAX_JWT_EXPIRY, jwt_expiry
         assert isinstance(jwt_issued_at, int)
         assert isinstance(lazy, bool), lazy
+        assert api_version is None or isinstance(api_version, str), api_version
 
         self.base_url = base_url
 
@@ -156,9 +163,9 @@ class GithubIntegration:
                     jwt_issued_at=jwt_issued_at,
                 )
 
-        assert isinstance(
-            auth, AppAuth
-        ), f"GithubIntegration requires github.Auth.AppAuth authentication, not {type(auth)}"
+        assert isinstance(auth, AppAuth), (
+            f"GithubIntegration requires github.Auth.AppAuth authentication, not {type(auth)}"
+        )
 
         self.auth = auth
 
@@ -174,6 +181,7 @@ class GithubIntegration:
             seconds_between_requests=seconds_between_requests,
             seconds_between_writes=seconds_between_writes,
             lazy=lazy,
+            api_version=api_version,
         )
 
     def withLazy(self, lazy: bool) -> GithubIntegration:
@@ -187,10 +195,13 @@ class GithubIntegration:
         """
         kwargs = self.__requester.kwargs
         kwargs.update(lazy=lazy)
-        return GithubIntegration(**kwargs)
+        integration = GithubIntegration(**kwargs)
+        integration.requester.useCurrentRateLimits(self.__requester)
+        return integration
 
     def close(self) -> None:
-        """Close connections to the server. Alternatively, use the
+        """
+        Close connections to the server. Alternatively, use the
         GithubIntegration object as a context manager:
 
         .. code-block:: python
@@ -212,6 +223,18 @@ class GithubIntegration:
         # The installation has to authenticate as an installation, not an app
         auth = self.auth.get_installation_auth(installation_id, token_permissions, self.__requester)
         return github.Github(**self.__requester.withAuth(auth).kwargs)
+
+    @property
+    def current_rate_limits(self) -> RateLimitOverview:
+        """
+        Latest rate limits known to the requester of this instance, per resource. This does not send any request.
+
+        Values come from the response headers of requests made through the requester of this instance.
+        Attributes of ``resources`` are ``None`` until values for that resource are known or if the resource is unknown
+        to :class:`github.RateLimit.RateLimit`. Use :meth:`github.RateLimitOverview.RateLimitOverview.update` to fetch latest values.
+
+        """
+        return self.__requester.current_rate_limits
 
     @property
     def requester(self) -> Requester:
@@ -284,9 +307,7 @@ class GithubIntegration:
         """
         Deprecated by get_repo_installation.
 
-        :calls:`GET /repos/{owner}/{repo}/installation <https://docs.github.com/en/rest/reference/apps#get-a-repository-
-        installation-for-the-authenticated-app>`
-        :calls:`GET /repos/{owner}/{repo}/installation <https://docs.github.com/en/rest/reference/apps#get-a-repository-
+        :calls: `GET /repos/{owner}/{repo}/installation <https://docs.github.com/en/rest/reference/apps#get-a-repository-
         installation-for-the-authenticated-app>`
 
         """
@@ -311,7 +332,7 @@ class GithubIntegration:
         """
         :calls: `GET /orgs/{org}/installation <https://docs.github.com/en/rest/apps/apps#get-an-organization-installation-for-the-authenticated-app>`
         """
-        org = urllib.parse.quote(org)
+        org = urllib.parse.quote(org, safe="")
         return self._get_installed_app(url=f"/orgs/{org}/installation")
 
     def get_repo_installation(self, owner: str, repo: str) -> Installation:
@@ -339,6 +360,5 @@ class GithubIntegration:
         """
         :calls: `GET /app <https://docs.github.com/en/rest/reference/apps#get-the-authenticated-app>`_
         """
-
         headers, data = self.__requester.requestJsonAndCheck("GET", "/app", headers=self._get_headers())
         return GithubApp(requester=self.__requester, headers=headers, attributes=data, completed=True)

@@ -45,9 +45,13 @@
 
 from __future__ import annotations
 
+import time
 from datetime import datetime, timezone
 
 from . import Framework
+
+gho = Framework.github.GithubObject
+ghi = Framework.github.GithubIntegration
 
 
 class Issue(Framework.TestCase):
@@ -85,6 +89,7 @@ class Issue(Framework.TestCase):
         self.assertEqual(self.issue.milestone.title, "Version 1.4")
         self.assertEqual(self.issue.node_id, "MDU6SXNzdWU0NjUzNzU3")
         self.assertEqual(self.issue.number, 28)
+        self.assertIsNone(self.issue.parent_issue_url)
         self.assertIsNone(self.issue.performed_via_github_app)
         self.assertIsNone(self.issue.pull_request)
         self.assertEqual(
@@ -136,6 +141,13 @@ class Issue(Framework.TestCase):
             },
         )
 
+    def testLazyAttributes(self):
+        issue = self.g.withLazy(True).get_repo("lazy/repo").get_issue(42)
+        self.assertEqual(str(issue), "Issue(title=None, number=42)")
+        self.assertEqual(issue._identity, 42)
+        self.assertEqual(issue.number, 42)
+        self.assertEqual(issue.url, "/repos/lazy/repo/issues/42")
+
     def testEditWithoutParameters(self):
         self.issue.edit()
 
@@ -145,16 +157,17 @@ class Issue(Framework.TestCase):
         self.issue.edit(
             "Title edited by PyGithub",
             "Body edited by PyGithub",
-            user,
-            "open",
+            gho.NotSet,
+            "closed",
             milestone,
             ["Bug"],
-            ["jacquev6"],
+            [user],
+            "completed",
         )
-        self.assertEqual(self.issue.assignee.login, "jacquev6")
         self.assertListKeyEqual(self.issue.assignees, lambda a: a.login, ["jacquev6"])
         self.assertEqual(self.issue.body, "Body edited by PyGithub")
-        self.assertEqual(self.issue.state, "open")
+        self.assertEqual(self.issue.state, "closed")
+        self.assertEqual(self.issue.state_reason, "completed")
         self.assertEqual(self.issue.title, "Title edited by PyGithub")
         self.assertListKeyEqual(self.issue.labels, lambda lb: lb.name, ["Bug"])
 
@@ -163,10 +176,10 @@ class Issue(Framework.TestCase):
         self.issue.edit(milestone=None)
         self.assertEqual(self.issue.milestone, None)
 
-    def testEditResetAssignee(self):
-        self.assertEqual(self.issue.assignee.login, "jacquev6")
-        self.issue.edit(assignee=None)
-        self.assertEqual(self.issue.assignee, None)
+    def testEditResetAssignees(self):
+        self.assertEqual(len(self.issue.assignees), 1)
+        self.issue.edit(assignees=[])
+        self.assertEqual(len(self.issue.assignees), 0)
 
     def testEditWithStateReasonNotPlanned(self):
         self.issue.edit(state="closed", state_reason="not_planned")
@@ -183,6 +196,46 @@ class Issue(Framework.TestCase):
 
     def testUnlock(self):
         self.issue.unlock()
+
+    def testTransfer(self):
+        # recording this test requires an existing issue with label "custom"
+        # that label must not exist in the target repository
+        gh = self.g.withLazy(lazy=True)
+        repo = gh.get_repo("EnricoMi/PyGithub")
+        issue = repo.get_issue(44)
+        self.assertListKeyEqual(issue.labels, lambda label: label.name, ["custom"])
+
+        target = gh.get_repo("EnricoMi/PyGithub-testing")
+        issue = issue.transfer(target)
+        if self.recordMode:
+            # labels need some time to appear
+            time.sleep(2)
+        else:
+            # we can only know the issue number in replay mode
+            self.assertEqual(issue.number, 37)
+            self.assertEqual(issue.url, "https://api.github.com/repos/EnricoMi/PyGithub-testing/issues/37")
+        # this fetches the issue
+        self.assertListKeyEqual(issue.labels, lambda label: label.name, [])
+
+    def testTransferCreatingLabels(self):
+        # recording this test requires an existing issue with label "custom"
+        # that label must not exist in the target repository
+        gh = self.g.withLazy(lazy=True)
+        repo = gh.get_repo("EnricoMi/PyGithub")
+        issue = repo.get_issue(number=48)
+        self.assertListKeyEqual(issue.labels, lambda label: label.name, ["custom"])
+
+        target = gh.get_repo("EnricoMi/PyGithub-testing")
+        issue = issue.transfer(target, create_labels_if_missing=True)
+        if self.recordMode:
+            # labels need some time to appear
+            time.sleep(2)
+        else:
+            # we can only know the issue number in replay mode
+            self.assertEqual(issue.number, 35)
+            self.assertEqual(issue.url, "https://api.github.com/repos/EnricoMi/PyGithub-testing/issues/35")
+        # this fetches the issue
+        self.assertListKeyEqual(issue.labels, lambda label: label.name, ["custom"])
 
     def testCreateComment(self):
         comment = self.issue.create_comment("Comment created by PyGithub")
