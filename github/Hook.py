@@ -43,12 +43,21 @@
 
 from __future__ import annotations
 
+import warnings
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 import github.GithubObject
 import github.HookResponse
-from github.GithubObject import Attribute, CompletableGithubObject, NotSet, Opt, is_optional, is_optional_list
+from github.GithubObject import (
+    Attribute,
+    CompletableGithubObject,
+    NotSet,
+    Opt,
+    is_defined,
+    is_optional,
+    is_optional_list,
+)
 
 if TYPE_CHECKING:
     from github.HookResponse import HookResponse
@@ -59,7 +68,8 @@ class Hook(CompletableGithubObject):
     This class represents Hooks.
 
     The reference can be found here
-    https://docs.github.com/en/rest/reference/repos#webhooks
+    https://docs.github.com/en/rest/orgs/webhooks
+    https://docs.github.com/en/rest/repos/webhooks
 
     The OpenAPI schema can be found at
 
@@ -153,28 +163,35 @@ class Hook(CompletableGithubObject):
 
     def delete(self) -> None:
         """
-        :calls: `DELETE /repos/{owner}/{repo}/hooks/{hook_id} <https://docs.github.com/en/rest/reference/repos#webhooks>`_
+        :calls: `DELETE /orgs/{org}/hooks/{hook_id} <https://docs.github.com/en/rest/orgs/webhooks#delete-an-organization-webhook>`_
+        :calls: `DELETE /repos/{owner}/{repo}/hooks/{hook_id} <https://docs.github.com/en/rest/repos/webhooks#delete-a-repository-webhook>`_
         """
         headers, data = self._requester.requestJsonAndCheck("DELETE", self.url)
 
     def edit(
         self,
-        name: str,
-        config: dict,
+        name: Opt[str] = NotSet,
+        config: Opt[dict] = NotSet,
         events: Opt[list[str]] = NotSet,
         add_events: Opt[list[str]] = NotSet,
         remove_events: Opt[list[str]] = NotSet,
         active: Opt[bool] = NotSet,
     ) -> None:
         """
-        :calls: `PATCH /repos/{owner}/{repo}/hooks/{hook_id} <https://docs.github.com/en/rest/reference/repos#webhooks>`_
+        The name argument is deprecated for repository hooks.
+
+        :calls: `PATCH /orgs/{org}/hooks/{hook_id} <https://docs.github.com/en/rest/orgs/webhooks#update-an-organization-webhook>`_
+        :calls: `PATCH /repos/{owner}/{repo}/hooks/{hook_id} <https://docs.github.com/en/rest/repos/webhooks#update-a-repository-webhook>`_
         """
-        assert isinstance(name, str), name
-        assert isinstance(config, dict), config
+        assert is_optional(name, str), name
+        assert is_optional(config, dict), config
         assert is_optional_list(events, str), events
         assert is_optional_list(add_events, str), add_events
         assert is_optional_list(remove_events, str), remove_events
         assert is_optional(active, bool), active
+        if is_defined(name) and self.url.startswith(f"{self.requester.base_url.rstrip('/')}/repos/"):
+            warnings.warn("Argument name is deprecated", category=DeprecationWarning)
+
         post_parameters = NotSet.remove_unset_items(
             {
                 "name": name,
@@ -192,13 +209,14 @@ class Hook(CompletableGithubObject):
 
     def test(self) -> None:
         """
-        :calls: `POST /repos/{owner}/{repo}/hooks/{hook_id}/tests <https://docs.github.com/en/rest/reference/repos#webhooks>`_
+        :calls: `POST /repos/{owner}/{repo}/hooks/{hook_id}/tests <https://docs.github.com/en/rest/repos/webhooks#test-the-push-repository-webhook>`_
         """
         headers, data = self._requester.requestJsonAndCheck("POST", f"{self.url}/tests")
 
     def ping(self) -> None:
         """
-        :calls: `POST /repos/{owner}/{repo}/hooks/{hook_id}/pings <https://docs.github.com/en/rest/reference/repos#webhooks>`_
+        :calls: `POST /orgs/{org}/hooks/{hook_id}/pings <https://docs.github.com/en/rest/orgs/webhooks#ping-an-organization-webhook>`_
+        :calls: `POST /repos/{owner}/{repo}/hooks/{hook_id}/pings <https://docs.github.com/en/rest/repos/webhooks#ping-a-repository-webhook>`_
         """
         headers, data = self._requester.requestJsonAndCheck("POST", f"{self.url}/pings")
 

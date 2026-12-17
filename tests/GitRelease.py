@@ -91,12 +91,17 @@ class GitRelease(Framework.TestCase):
         self.content_path = "content.txt"
         self.artifact_path = "archive.zip"
 
+        content = "Pedro for president."
         with open(self.content_path, "w") as zip_content:
-            zip_content.write("Pedro for president.")
+            zip_content.write(content)
 
-        artifact = zipfile.ZipFile(self.artifact_path, "w")
-        artifact.write(self.content_path)
-        artifact.close()
+        # The uploaded bytes are compared against the replay data, so the archive must not depend on
+        # the time, platform or file permissions at test time (as ZipFile.write() would).
+        info = zipfile.ZipInfo(self.content_path, date_time=(2020, 7, 14, 0, 0, 0))
+        info.create_system = 3  # Unix
+        info.external_attr = 0o100644 << 16  # regular file, rw-r--r--
+        with zipfile.ZipFile(self.artifact_path, "w") as artifact:
+            artifact.writestr(info, content)
         self.repo = self.g.get_user(user).get_repo(repo_name)
         self.release = self.repo.get_release(release_id)
 

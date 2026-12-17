@@ -39,12 +39,10 @@ from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING
 
-import jwt
-from requests import utils
-
 from github import Consts
 from github.InstallationAuthorization import InstallationAuthorization
 from github.Requester import Requester, WithRequester
+from github.requestlib import utils
 
 if TYPE_CHECKING:
     from github.GithubIntegration import GithubIntegration
@@ -201,6 +199,12 @@ class JwtSigner:
             private_key = self._private_key_or_func()
         else:
             private_key = self._private_key_or_func
+
+        try:
+            import jwt
+        except ImportError as e:
+            raise ImportError("Signing JWTs with a private key requires PyJWT, install PyGithub[jwt]") from e
+
         return jwt.encode(payload, key=private_key, algorithm=self._jwt_algorithm)
 
 

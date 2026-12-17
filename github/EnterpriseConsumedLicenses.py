@@ -103,8 +103,8 @@ class EnterpriseConsumedLicenses(CompletableGithubObjectWithPaginatedProperty):
             self._pagination_parameters,
             headers=None,
             list_item="users",
-            firstData=self.raw_data,
-            firstHeaders=self.raw_headers,
+            firstData=self.raw_data if self.completed else None,
+            firstHeaders=self.raw_headers if self.completed else None,
         )
 
     def get_users(self, licence_users_per_page: int | None = None) -> PaginatedList[NamedEnterpriseUser]:

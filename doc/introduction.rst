@@ -48,10 +48,49 @@ To close connections after use::
 Download and install
 --------------------
 
-This package is in the `Python Package Index
-<http://pypi.python.org/pypi/PyGithub>`__, so ``pip install PyGithub`` should
-be enough.  You can also clone it on `Github
-<http://github.com/PyGithub/PyGithub>`__.
+This package is in the `Python Package Index <http://pypi.python.org/pypi/PyGithub>`__, so it can be installed via::
+
+    pip install PyGithub
+
+PyGithub works with `requests <https://pypi.org/project/requests/>`__ and `niquests <https://pypi.org/project/niquests/>`__
+for connecting to the Github API. The former is the default dependency, the latter can be installed along with PyGithub via::
+
+    pip install PyGithub[niquests]
+
+Creating or updating secrets requires installing PyGithub with encryption support via::
+
+    pip install PyGithub[encryption]
+
+Authenticating as a GitHub App with a private key (unless a sign function is provided) requires installing PyGithub with JWT support via::
+
+    pip install PyGithub[jwt]
+
+You can also clone it on `Github <http://github.com/PyGithub/PyGithub>`__.
+
+Async support
+~~~~~~~~~~~~~
+
+PyGithub with full async support can be installed via::
+
+    pip install PyGithub-asyncio
+
+Then use the ``githubasyncio`` package::
+
+    import asyncio
+    from githubasyncio import Auth, Github
+
+    async def main():
+        auth = Auth.Token("access_token")
+        g = Github(auth=auth)
+
+        async for repo in (await g.get_user()).get_repos():
+            print(await repo.name)
+
+        await g.close()
+
+    asyncio.run(main())
+
+See :doc:`async` for details on what becomes awaitable and how iteration works.
 
 Licensing
 ---------

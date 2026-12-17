@@ -291,6 +291,7 @@ class Commit(CompletableGithubObjectWithPaginatedProperty):
             self._pagination_parameters_with(page=1, per_page=commit_files_per_page),
             headers=None,
             list_item="files",
+            total_count_item="total_files",
         )
 
     def get_statuses(self) -> PaginatedList[CommitStatus]:

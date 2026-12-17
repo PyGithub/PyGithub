@@ -186,6 +186,7 @@ class Comparison(CompletableGithubObjectWithPaginatedProperty):
             self._pagination_parameters_with(page=1, per_page=comparison_commits_per_page),
             headers=None,
             list_item="commits",
+            total_count_item="total_commits",
         )
 
     def _useAttributes(self, attributes: dict[str, Any]) -> None:

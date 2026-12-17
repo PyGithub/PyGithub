@@ -41,11 +41,10 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from urllib3.exceptions import InsecureRequestWarning
-
 import github
 from github import Consts
 from github.Auth import AppAuth, AppInstallationAuth, AppUserAuth, Token
+from github.requestlib import urllib3
 
 from . import Framework, GithubIntegration
 
@@ -60,6 +59,7 @@ class Installation(Framework.BasicTestCase):
         self.installations = list(self.integration.get_installations())
         self.installation = self.installations[0]
 
+    @Framework.requires_jwt
     def testAttributes(self):
         self.assertEqual(
             self.installation.access_tokens_url, "https://api.github.com/app/installations/36541767/access_tokens"
@@ -88,6 +88,7 @@ class Installation(Framework.BasicTestCase):
         self.assertEqual(self.installation.target_type, "User")
         self.assertEqual(self.installation.updated_at, datetime(2023, 6, 8, 7, 38, 12, tzinfo=timezone.utc))
 
+    @Framework.requires_jwt
     def testGetRepos(self):
         repos = list(self.installation.get_repos())
         self.assertEqual(len(repos), 2)
@@ -117,6 +118,7 @@ class Installation(Framework.BasicTestCase):
             ["bearer user_token"] * 3,
         )
 
+    @Framework.requires_jwt
     def testGetReposWithAppUserAuthApiGithub(self):
         self.__testGetReposWithAppUserAuth(
             "https://api.github.com",
@@ -127,6 +129,7 @@ class Installation(Framework.BasicTestCase):
             ],
         )
 
+    @Framework.requires_jwt
     def testGetReposWithAppUserAuthEnterprise(self):
         self.__testGetReposWithAppUserAuth(
             "https://github.example:8443/api/v3",
@@ -137,6 +140,7 @@ class Installation(Framework.BasicTestCase):
             ],
         )
 
+    @Framework.requires_jwt
     def testGetReposWithTokenAuth(self):
         with self.captureRequests() as requests:
             with github.Github(auth=Token("installation_token"), api_version="2022-11-28") as client:
@@ -152,10 +156,11 @@ class Installation(Framework.BasicTestCase):
             ["token installation_token"],
         )
 
+    @Framework.requires_jwt
     def testGetGithubForInstallation(self):
         # with verify=False, urllib3.connectionpool rightly may issue an InsecureRequestWarning
         # we ignore InsecureRequestWarning from urllib3.connectionpool
-        with self.ignoreWarning(category=InsecureRequestWarning, module="urllib3.connectionpool"):
+        with self.ignoreWarning(category=urllib3.exceptions.InsecureRequestWarning, module="urllib3.connectionpool"):
             kwargs = dict(
                 auth=AppAuth(319953, GithubIntegration.PRIVATE_KEY),
                 # http protocol used to deviate from default base url, recording data might require https
@@ -194,6 +199,7 @@ class Installation(Framework.BasicTestCase):
             self.assertEqual(repo.id, 3544490)
             self.assertEqual(repo.full_name, "PyGithub/PyGithub")
 
+    @Framework.requires_jwt
     def testRequester(self):
         self.assertEqual(len(self.installations), 1)
         installation = self.installations[0]

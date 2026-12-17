@@ -6,6 +6,7 @@ repos:
     rev: v4.5.0
     hooks:
       - id: end-of-file-fixer
+        exclude: tests/ReplayData
       - id: trailing-whitespace
         exclude: openapi/cli-sequence
       - id: check-symlinks

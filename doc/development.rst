@@ -5,6 +5,7 @@ Development
    :maxdepth: 2
 
    getting-started
+   design
    testing
    openapi
    graphql
