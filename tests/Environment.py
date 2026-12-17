@@ -27,6 +27,8 @@
 #                                                                              #
 ################################################################################
 
+from __future__ import annotations
+
 from datetime import datetime, timezone
 from unittest import mock
 
@@ -52,6 +54,7 @@ class Environment(Framework.TestCase):
         self.assertEqual(self.environment.name, "dev")
         self.assertEqual(self.environment.id, 464814513)
         self.assertEqual(self.environment.node_id, "EN_kwDOHKhL9c4btIGx")
+        self.assertListKeyEqual(self.environment.protection_rules, lambda r: r.id, [216323, 216324, 216325])
         self.assertEqual(
             self.environment.url,
             "https://api.github.com/repos/alson/PyGithub/environments/dev",
@@ -70,6 +73,12 @@ class Environment(Framework.TestCase):
         )
         self.assertTrue(self.environment.deployment_branch_policy.protected_branches)
         self.assertFalse(self.environment.deployment_branch_policy.custom_branch_policies)
+
+    def testLazyAttributes(self):
+        env = self.g.withLazy(True).get_repo("lazy/repo").get_environment("the env")
+        self.assertEqual(str(env), 'Environment(name="the env")')
+        self.assertEqual(env.name, "the env")
+        self.assertEqual(env.url, "/repos/lazy/repo/environments/the%20env")
 
     def testProtectionRules(self):
         protection_rules = self.environment.protection_rules
@@ -178,6 +187,30 @@ class Environment(Framework.TestCase):
         self.assertEqual(environment.protection_rules[2].type, "branch_policy")
         self.assertTrue(environment.deployment_branch_policy.protected_branches)
         self.assertFalse(environment.deployment_branch_policy.custom_branch_policies)
+
+    def testDeploymentBranchPolicies(self):
+        policies = list(self.environment.get_deployment_branch_policies())
+        self.assertListKeyEqual(policies, lambda p: p.name, ["main", "v*"])
+        self.assertListKeyEqual(policies, lambda p: p.type, ["branch", "tag"])
+
+        policy = self.environment.create_deployment_branch_policy("release/*", type="branch")
+        self.assertEqual(policy.id, 361473)
+        self.assertEqual(policy.name, "release/*")
+        self.assertEqual(policy.type, "branch")
+        self.assertEqual(repr(policy), 'DeploymentBranchPolicy(name="release/*", id=361473)')
+
+        policy = self.environment.get_deployment_branch_policy(361473)
+        self.assertEqual(policy.name, "release/*")
+        self.assertEqual(policy.node_id, "MDE2OkdhdGVCcmFuY2hQb2xpY3k361473")
+
+        self.assertEqual(
+            policy.url, "https://api.github.com/repos/alson/PyGithub/environments/dev/deployment-branch-policies/361473"
+        )
+        policy.edit("releases/*")
+        self.assertEqual(policy.name, "releases/*")
+        self.assertEqual(policy.id, 361473)
+
+        policy.delete()
 
     def testDeleteEnvironment(self):
         self.repo.delete_environment("test")

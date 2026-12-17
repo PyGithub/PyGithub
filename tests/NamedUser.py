@@ -42,6 +42,11 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from unittest import mock
+
+import github.NamedUser
+import github.Requester
+from github.GithubObject import is_undefined
 
 from . import Framework
 
@@ -55,6 +60,7 @@ class NamedUser(Framework.TestCase):
         self.assertEqual(self.user.avatar_url, "https://avatars.githubusercontent.com/u/327146?v=4")
         self.assertIsNone(self.user.bio)
         self.assertEqual(self.user.blog, "http://vincent-jacques.net")
+        self.assertIsNone(self.user.business_plus)
         self.assertIsNone(self.user.collaborators)
         self.assertIsNone(self.user.company)
         self.assertIsNone(self.user.contributions)
@@ -72,6 +78,8 @@ class NamedUser(Framework.TestCase):
         self.assertTrue(self.user.hireable)
         self.assertEqual(self.user.html_url, "https://github.com/jacquev6")
         self.assertEqual(self.user.id, 327146)
+        self.assertTrue(self.user.inherited)
+        self.assertIsNone(self.user.ldap_dn)
         self.assertEqual(self.user.location, "France")
         self.assertEqual(self.user.login, "jacquev6")
         self.assertEqual(self.user.name, "Vincent Jacques")
@@ -89,6 +97,7 @@ class NamedUser(Framework.TestCase):
         self.assertEqual(self.user.public_repos, 38)
         self.assertEqual(self.user.received_events_url, "https://api.github.com/users/jacquev6/received_events")
         self.assertEqual(self.user.repos_url, "https://api.github.com/users/jacquev6/repos")
+        self.assertEqual(self.user.role, "maintainer")
         self.assertIsNone(self.user.role_name)
         self.assertEqual(self.user.site_admin, False)
         self.assertIsNone(self.user.starred_at)
@@ -98,6 +107,7 @@ class NamedUser(Framework.TestCase):
         self.assertIsNone(self.user.text_matches)
         self.assertIsNone(self.user.total_private_repos)
         self.assertIsNone(self.user.twitter_username)
+        self.assertIsNone(self.user.two_factor_authentication)
         self.assertEqual(self.user.type, "User")
         self.assertEqual(self.user.updated_at, datetime(2024, 10, 20, 7, 14, 52, tzinfo=timezone.utc))
         self.assertEqual(self.user.url, "https://api.github.com/users/jacquev6")
@@ -105,6 +115,45 @@ class NamedUser(Framework.TestCase):
         self.assertEqual(repr(self.user), 'NamedUser(login="jacquev6")')
         self.assertEqual(repr(self.user.plan), "None")
         self.assertEqual(self.user.user_view_type, "public")
+
+    def testLazyAttributes(self):
+        user = self.g.withLazy(True).get_user("lazyUser", lazy=True)
+        self.assertEqual(str(user), 'NamedUser(login="lazyUser")')
+        self.assertEqual(user._identity, "lazyUser")
+        self.assertEqual(user.login, "lazyUser")
+        self.assertEqual(user.url, "/users/lazyUser")
+
+    def testCreatFromUrl(self):
+        requester = mock.Mock(github.Requester.Requester, base_url="https://test.ing/api/", is_not_lazy=False)
+
+        for base_url in [requester.base_url[:-1], ""]:
+            user = github.NamedUser.NamedUser(requester, url=f"{base_url}/user/12345")
+            self.assertEqual(user.url, f"{base_url}/user/12345", msg=f"base url: '{base_url}'")
+            self.assertEqual(user.id, 12345)
+            self.assertTrue(is_undefined(user._login))
+
+            user = github.NamedUser.NamedUser(requester, url=f"{base_url}/users/login")
+            self.assertEqual(user.url, f"{base_url}/users/login", msg=f"base url: '{base_url}'")
+            self.assertTrue(is_undefined(user._id))
+            self.assertEqual(user.login, "login")
+
+            user = github.NamedUser.NamedUser(requester, url=f"{base_url}/users/12345")
+            self.assertEqual(user.url, f"{base_url}/users/12345", msg=f"base url: '{base_url}'")
+            self.assertTrue(is_undefined(user._id))
+            self.assertEqual(user.login, "12345")
+
+    def testCreatFromAttributes(self):
+        requester = mock.Mock(github.Requester.Requester, base_url="https://test.ing/api/", is_not_lazy=False)
+
+        user = github.NamedUser.NamedUser(requester, attributes={"id": 12345})
+        self.assertEqual(user.url, "/user/12345")
+        self.assertEqual(user.id, 12345)
+        self.assertTrue(is_undefined(user._name))
+
+        user = github.NamedUser.NamedUser(requester, attributes={"login": "login"})
+        self.assertEqual(user.url, "/users/login")
+        self.assertTrue(is_undefined(user._id))
+        self.assertEqual(user.login, "login")
 
     def testAttributesOfOtherUser(self):
         self.user = self.g.get_user("nvie")
@@ -473,7 +522,7 @@ class OrganizationInvitation(Framework.TestCase):
         #   pytest tests/OrganizationInvitation.py -k testAttributes --record
         #   ./scripts/update-assertions.sh tests/OrganizationInvitation.py testAttributes
         self.org = self.g.get_organization("TestOrganization2072")
-        self.invitations = list(self.org.invitations())
+        self.invitations = list(self.org.get_invitations())
         self.assertGreater(len(self.invitations), 0)
         self.invitation = self.invitations[0]
 
@@ -496,10 +545,10 @@ class OrganizationInvitation(Framework.TestCase):
         self.assertEqual(self.invitation.team_count, 0)
 
     def testCancel(self):
-        self.assertFalse(any([i for i in self.org.invitations() if i.email == "foo@bar.org"]))
+        self.assertFalse(any([i for i in self.org.get_invitations() if i.email == "foo@bar.org"]))
         self.org.invite_user(email="foo@bar.org")
-        self.assertTrue(any([i for i in self.org.invitations() if i.email == "foo@bar.org"]))
-        invitation = [i for i in self.org.invitations() if i.email == "foo@bar.org"][0]
+        self.assertTrue(any([i for i in self.org.get_invitations() if i.email == "foo@bar.org"]))
+        invitation = [i for i in self.org.get_invitations() if i.email == "foo@bar.org"][0]
         self.assertTrue(self.org.cancel_invitation(invitation))
         # copy replay data of self.org.cancel_invitation(invitation) call, fix HTTP path
         self.assertTrue(invitation.cancel())

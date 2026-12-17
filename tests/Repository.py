@@ -78,8 +78,15 @@
 # Copyright 2025 Jason M. Gates <jmgate@sandia.gov>                            #
 # Copyright 2025 Matt Ball <96152357+mball-agathos@users.noreply.github.com>   #
 # Copyright 2025 Mikhail f. Shiryaev <mr.felixoid@gmail.com>                   #
+# Copyright 2025 Ryosuke <88011751+nrysk@users.noreply.github.com>             #
 # Copyright 2025 Tan An Nie <121005973+tanannie22@users.noreply.github.com>    #
 # Copyright 2025 Zdenek Styblik <6183869+zstyblik@users.noreply.github.com>    #
+# Copyright 2025 Jens Keiner <jens.keiner@gmail.com>                           #
+# Copyright 2026 Chinedum Echeta <60179183+cecheta@users.noreply.github.com>   #
+# Copyright 2026 Enrico Minack <github@enrico.minack.dev>                      #
+# Copyright 2026 Matt Davis <35502728+matt-davis27@users.noreply.github.com>   #
+# Copyright 2026 Nayak <omk.nyk2729@gmail.com>                                 #
+# Copyright 2026 Shannon Poole <1154610+shannon@users.noreply.github.com>      #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -106,6 +113,9 @@ from unittest import mock
 
 import github
 import github.Repository
+import github.RepositoryRulesetBypassActor
+import github.Requester
+from github.GithubObject import is_undefined
 
 from . import Framework
 
@@ -167,6 +177,7 @@ class Repository(Framework.TestCase):
         self.assertEqual(self.repo.deployments_url, "https://api.github.com/repos/PyGithub/PyGithub/deployments")
         self.assertFalse(self.repo.has_pages)
         self.assertEqual(self.repo.has_projects, True)
+        self.assertTrue(self.repo.has_pull_requests)
         self.assertEqual(self.repo.has_wiki, False)
         self.assertEqual(self.repo.homepage, "https://pygithub.readthedocs.io/")
         self.assertEqual(self.repo.hooks_url, "https://api.github.com/repos/PyGithub/PyGithub/hooks")
@@ -205,6 +216,7 @@ class Repository(Framework.TestCase):
         self.assertIsNone(self.repo.parent)
         self.assertEqual(self.repo.permissions.admin, True)
         self.assertEqual(self.repo.private, False)
+        self.assertEqual(self.repo.pull_request_creation_policy, "collaborators_only")
         self.assertEqual(self.repo.pulls_url, "https://api.github.com/repos/PyGithub/PyGithub/pulls{/number}")
         self.assertEqual(self.repo.pushed_at, datetime(2024, 12, 19, 12, 1, 11, tzinfo=timezone.utc))
         self.assertEqual(self.repo.releases_url, "https://api.github.com/repos/PyGithub/PyGithub/releases{/id}")
@@ -270,6 +282,9 @@ class Repository(Framework.TestCase):
         self.assertEqual(self.repo.web_commit_signoff_required, False)
         self.assertEqual(self.repo.custom_properties, {})
 
+        # this attribute is populated by a special header and exists for any PyGithub object
+        self.assertEqual(self.repo.api_version, "2022-11-28")
+
     def testAsUrlParam(self):
         self.assertEqual(github.Repository.Repository.as_url_param(self.repo), "PyGithub/PyGithub")
         self.assertEqual(github.Repository.Repository.as_url_param(self.repo._identity), "PyGithub/PyGithub")
@@ -306,6 +321,10 @@ class Repository(Framework.TestCase):
             merge_commit_title="PR_TITLE",
             merge_commit_message="PR_BODY",
             web_commit_signoff_required=True,
+            security_and_analysis={
+                "secret_scanning": {"status": "enabled"},
+                "dependabot_security_updates": {"status": "disabled"},
+            },
         )
         self.assertEqual(self.repo.description, "Description edited by PyGithub")
         self.repo.edit("PyGithub", "Python library implementing the full Github API v3")
@@ -328,6 +347,10 @@ class Repository(Framework.TestCase):
         self.assertEqual(self.repo.merge_commit_title, "PR_TITLE")
         self.assertEqual(self.repo.merge_commit_message, "PR_BODY")
         self.assertTrue(self.repo.web_commit_signoff_required)
+        self.assertEqual(self.repo.security_and_analysis.secret_scanning.status, "enabled")
+        self.assertEqual(self.repo.security_and_analysis.dependabot_security_updates.status, "disabled")
+        self.repo.edit("PyGithub", security_and_analysis={"dependabot_security_updates": {"status": "enabled"}})
+        self.assertEqual(self.repo.security_and_analysis.dependabot_security_updates.status, "enabled")
 
     def testEditWithDefaultBranch(self):
         self.assertEqual(self.repo.master_branch, None)
@@ -653,6 +676,12 @@ class Repository(Framework.TestCase):
         for matched_repo_secret in matched_repo_secrets:
             matched_repo_secret.delete()
 
+    def testLazySecret(self):
+        secret = self.g.withLazy(True).get_repo("lazy/repo").get_secret("secret name")
+        self.assertEqual(str(secret), 'Secret(name="secret name")')
+        self.assertEqual(secret.name, "secret name")
+        self.assertEqual(secret.url, "/repos/lazy/repo/actions/secrets/secret%20name")
+
     def testCodeScanAlerts(self):
         codescan_alerts = self.repo.get_codescan_alerts()
         self.assertListKeyEqual(
@@ -663,7 +692,7 @@ class Repository(Framework.TestCase):
             ],
         )
         codescan_alert = codescan_alerts[0]
-        self.assertEqual(repr(codescan_alert), "CodeScanAlert(number=6)")
+        self.assertEqual(repr(codescan_alert), 'CodeScanAlert(number=6, id="py/rule-id")')
         self.assertEqual(codescan_alert.state, "open")
         self.assertEqual(
             codescan_alert.url,
@@ -809,50 +838,102 @@ class Repository(Framework.TestCase):
         )
 
     def testCompare(self):
-        comparison = self.repo.compare("v0.6", "v0.7")
-        self.assertEqual(comparison.status, "ahead")
-        self.assertEqual(comparison.ahead_by, 4)
-        self.assertEqual(comparison.behind_by, 0)
-        self.assertEqual(
-            comparison.diff_url,
-            "https://github.com/PyGithub/PyGithub/compare/v0.6...v0.7.diff",
-        )
-        self.assertEqual(
-            comparison.html_url,
-            "https://github.com/PyGithub/PyGithub/compare/v0.6...v0.7",
-        )
-        self.assertEqual(
-            comparison.url,
-            "https://api.github.com/repos/PyGithub/PyGithub/compare/v0.6...v0.7",
-        )
-        self.assertEqual(
-            comparison.patch_url,
-            "https://github.com/PyGithub/PyGithub/compare/v0.6...v0.7.patch",
-        )
-        self.assertEqual(
-            comparison.permalink_url,
-            "https://github.com/PyGithub/PyGithub/compare/jacquev6:4303c5b...jacquev6:ecda065",
-        )
-        self.assertEqual(comparison.total_commits, 4)
+        with self.captureRequests() as requests:
+            comparison = self.repo.compare("v0.6", "v0.7")
+            self.assertEqual(comparison.status, "ahead")
+            self.assertEqual(comparison.ahead_by, 4)
+            self.assertEqual(comparison.behind_by, 0)
+            self.assertEqual(
+                comparison.diff_url,
+                "https://github.com/PyGithub/PyGithub/compare/v0.6...v0.7.diff",
+            )
+            self.assertEqual(
+                comparison.html_url,
+                "https://github.com/PyGithub/PyGithub/compare/v0.6...v0.7",
+            )
+            self.assertEqual(
+                comparison.url,
+                "https://api.github.com/repos/PyGithub/PyGithub/compare/v0.6...v0.7",
+            )
+            self.assertEqual(
+                comparison.patch_url,
+                "https://github.com/PyGithub/PyGithub/compare/v0.6...v0.7.patch",
+            )
+            self.assertEqual(
+                comparison.permalink_url,
+                "https://github.com/PyGithub/PyGithub/compare/PyGithub:4303c5b...PyGithub:ecda065",
+            )
+            self.assertEqual(comparison.total_commits, 4)
+            self.assertListKeyEqual(
+                comparison.files,
+                lambda f: f.filename,
+                [
+                    "ReferenceOfClasses.md",
+                    "github/Github.py",
+                    "github/Requester.py",
+                    "setup.py",
+                ],
+            )
+            self.assertEqual(comparison.base_commit.sha, "4303c5b90e2216d927155e9609436ccb8984c495")
+            self.assertListKeyEqual(
+                comparison.commits,
+                lambda c: c.sha,
+                [
+                    "5bb654d26dd014d36794acd1e6ecf3736f12aad7",
+                    "cb0313157bf904f2d364377d35d9397b269547a5",
+                    "0cec0d25e606c023a62a4fc7cdc815309ebf6d16",
+                    "ecda065e01876209d2bdf5fe4e91cee8ffaa9ff7",
+                ],
+            )
+
         self.assertListKeyEqual(
-            comparison.files,
-            lambda f: f.filename,
-            [
-                "ReferenceOfClasses.md",
-                "github/Github.py",
-                "github/Requester.py",
-                "setup.py",
-            ],
+            requests,
+            lambda r: r.url,
+            ["/repos/PyGithub/PyGithub/compare/v0.6...v0.7?page=1"],
         )
-        self.assertEqual(comparison.base_commit.sha, "4303c5b90e2216d927155e9609436ccb8984c495")
+
+    def testCompareCommitsPerPage(self):
+        with self.captureRequests() as requests:
+            comparison = self.repo.compare("v0.6", "v0.7", comparison_commits_per_page=3)
+
+            self.assertEqual(
+                comparison.diff_url,
+                "https://github.com/PyGithub/PyGithub/compare/v0.6...v0.7.diff",
+            )
+            self.assertEqual(
+                comparison.html_url,
+                "https://github.com/PyGithub/PyGithub/compare/v0.6...v0.7",
+            )
+            self.assertEqual(
+                comparison.url,
+                "https://api.github.com/repos/PyGithub/PyGithub/compare/v0.6...v0.7",
+            )
+            self.assertEqual(
+                comparison.patch_url,
+                "https://github.com/PyGithub/PyGithub/compare/v0.6...v0.7.patch",
+            )
+            self.assertEqual(
+                comparison.permalink_url,
+                "https://github.com/PyGithub/PyGithub/compare/PyGithub:4303c5b...PyGithub:ecda065",
+            )
+            self.assertEqual(comparison.total_commits, 4)
+            self.assertListKeyEqual(
+                comparison.commits,
+                lambda c: c.sha,
+                [
+                    "5bb654d26dd014d36794acd1e6ecf3736f12aad7",
+                    "cb0313157bf904f2d364377d35d9397b269547a5",
+                    "0cec0d25e606c023a62a4fc7cdc815309ebf6d16",
+                    "ecda065e01876209d2bdf5fe4e91cee8ffaa9ff7",
+                ],
+            )
+
         self.assertListKeyEqual(
-            comparison.commits,
-            lambda c: c.sha,
+            requests,
+            lambda r: r.url,
             [
-                "5bb654d26dd014d36794acd1e6ecf3736f12aad7",
-                "cb0313157bf904f2d364377d35d9397b269547a5",
-                "0cec0d25e606c023a62a4fc7cdc815309ebf6d16",
-                "ecda065e01876209d2bdf5fe4e91cee8ffaa9ff7",
+                "/repos/PyGithub/PyGithub/compare/v0.6...v0.7?page=1&per_page=3",
+                "/repositories/3544490/compare/v0.6...v0.7?page=2&per_page=3",
             ],
         )
 
@@ -1323,7 +1404,10 @@ class Repository(Framework.TestCase):
         )
 
     def testGetLanguages(self):
-        self.assertEqual(self.repo.get_languages(), {"Python": 127266, "Shell": 673})
+        self.assertEqual(
+            self.repo.get_languages(),
+            {"Python": 127266, "Shell": 673, "url": "https://api.github.com/repos/PyGithub/PyGithub/languages"},
+        )
 
     def testGetMilestones(self):
         self.assertListKeyEqual(self.repo.get_milestones(), lambda m: m.id, [93547])
@@ -1396,6 +1480,10 @@ class Repository(Framework.TestCase):
             lambda r: r.id,
             [110932306, 110932159, 110932072, 110286191, 110278769],
         )
+
+    def testGetWorkflowJob(self):
+        job = self.g.get_repo("PyGithub/PyGithub").get_workflow_job(54251022208)
+        self.assertEqual(job.id, 54251022208)
 
     def testGetWorkflowRunsCreated(self):
         self.assertListKeyEqual(
@@ -1573,6 +1661,16 @@ class Repository(Framework.TestCase):
         )
         self.assertEqual(pull.id, 1436215)
 
+    def testCreatePullWithHeadRepo(self):
+        pull = self.repo.create_pull(
+            title="Pull request with head_repo",
+            body="Testing head_repo parameter",
+            base="main",
+            head="patch-1",
+            head_repo="octocat/PyGithub",
+        )
+        self.assertEqual(pull.head.repo.full_name, "octocat/PyGithub")
+
     def testCreateProject(self):
         project = self.repo.create_project("Project created by PyGithub", "Body of the project")
         self.assertEqual(project.id, 2013820)
@@ -1737,7 +1835,7 @@ class Repository(Framework.TestCase):
         content = b"Hello world"
         author = github.InputGitAuthor("Enix Yu", "enix223@163.com", "2016-01-15T16:13:30+12:00")
         self.assertEqual(repr(author), 'InputGitAuthor(name="Enix Yu")')
-        self.repo.create_file(
+        result = self.repo.create_file(
             path=newFile,
             message="Create file for testCreateFile",
             content=content,
@@ -1745,6 +1843,7 @@ class Repository(Framework.TestCase):
             committer=author,
             author=author,
         )
+        self.assertEqual(result["commit"].repository.full_name, "PyGithub/PyGithub")
 
     def testUpdateFile(self):
         updateFile = "doc/testCreateUpdateDeleteFile.md"
@@ -2205,6 +2304,12 @@ class Repository(Framework.TestCase):
         self.assertTrue(variable.edit("variable-value123"))
         variable.delete()
 
+    def testGetLazyVariable(self):
+        var = self.g.withLazy(True).get_repo("lazy/repo").get_variable("var name")
+        self.assertEqual(str(var), 'Variable(name="var name")')
+        self.assertEqual(var.name, "var name")
+        self.assertEqual(var.url, "/repos/lazy/repo/actions/variables/var%20name")
+
     def testRepoVariables(self):
         # GitHub will always capitalize the variable name
         variables = (("VARIABLE_NAME_ONE", "variable-value-one"), ("VARIABLE_NAME_TWO", "variable-value-two"))
@@ -2271,10 +2376,195 @@ class Repository(Framework.TestCase):
             },
         )
 
+    def testGetRulesets(self):
+        rulesets = self.repo.get_rulesets()
+        self.assertEqual(rulesets.totalCount, 2)
+        rule = rulesets[0]
+        self.assertEqual(
+            rule._links,
+            {
+                "self": {"href": "https://api.github.com/repos/PyGithub/PyGithub/rulesets/3474546"},
+                "html": {"href": "https://github.com/PyGithub/PyGithub/rules/3474546"},
+            },
+        )
+        self.assertEqual(rule.id, 3474546)
+        self.assertEqual(rule.name, "main protection")
+        self.assertEqual(rule.target, "branch")
+        self.assertEqual(rule.source_type, "Repository")
+        self.assertEqual(rule.source, "PyGithub/PyGithub")
+        self.assertEqual(rule.enforcement, "active")
+        self.assertEqual(rule.node_id, "RRS_lACqUmVwb3NpdG9yec43HleVzgA1BHI")
+        self.assertEqual(rule.created_at, datetime.fromisoformat("2025-01-30T22:27:33.194+01:00"))
+        self.assertEqual(rule.updated_at, datetime.fromisoformat("2025-01-30T22:27:33.194+01:00"))
+        rule = rulesets[1]
+        self.assertEqual(
+            rule._links,
+            {
+                "self": {"href": "https://api.github.com/repos/PyGithub/PyGithub/rulesets/3474551"},
+                "html": {"href": "https://github.com/PyGithub/PyGithub/rules/3474551"},
+            },
+        )
+        self.assertEqual(rule.id, 3474551)
+        self.assertEqual(rule.name, "require signed commits")
+        self.assertEqual(rule.target, "branch")
+        self.assertEqual(rule.source_type, "Repository")
+        self.assertEqual(rule.source, "PyGithub/PyGithub")
+        self.assertEqual(rule.enforcement, "active")
+        self.assertEqual(rule.node_id, "RRS_lACqUmVwb3NpdG9yec43HleVzgA1BHc")
+        self.assertEqual(rule.created_at, datetime.fromisoformat("2025-01-30T22:29:09.256+01:00"))
+        self.assertEqual(rule.updated_at, datetime.fromisoformat("2025-01-30T22:29:09.256+01:00"))
+
+    def testGetRulesetsWithCompletion(self):
+        rulesets = self.repo.get_rulesets()
+        self.assertEqual(rulesets.totalCount, 2)
+        ruleset = rulesets[0]
+        # Force completion by validating all properties.
+        self.assertEqual(ruleset.id, 3474546)
+        self.assertEqual(ruleset.name, "main protection")
+        self.assertEqual(ruleset.target, "branch")
+        self.assertEqual(ruleset.source_type, "Repository")
+        self.assertEqual(ruleset.source, "PyGithub/PyGithub")
+        self.assertEqual(ruleset.enforcement, "active")
+        self.assertEqual(ruleset.node_id, "RRS_lACqUmVwb3NpdG9yec43HleVzgA1BHI")
+        self.assertEqual(ruleset.created_at, datetime.fromisoformat("2025-01-30T22:27:33.194+01:00"))
+        self.assertEqual(ruleset.updated_at, datetime.fromisoformat("2025-01-30T22:27:33.194+01:00"))
+        self.assertEqual(
+            ruleset.conditions, {"ref_name": {"exclude": [], "include": ["refs/heads/master", "refs/heads/main"]}}
+        )
+        self.assertEqual(len(ruleset.rules), 6)
+        self.assertEqual(ruleset.rules[0].type, "deletion")
+        self.assertEqual(ruleset.rules[1].type, "non_fast_forward")
+        self.assertEqual(ruleset.rules[2].type, "creation")
+        self.assertEqual(ruleset.rules[3].type, "update")
+        self.assertEqual(ruleset.rules[3].parameters, {"update_allows_fetch_and_merge": True})
+        self.assertEqual(ruleset.rules[4].type, "required_signatures")
+        self.assertEqual(ruleset.rules[5].type, "pull_request")
+        self.assertEqual(
+            ruleset.rules[5].parameters,
+            {
+                "required_approving_review_count": 0,
+                "dismiss_stale_reviews_on_push": False,
+                "require_code_owner_review": False,
+                "require_last_push_approval": False,
+                "required_review_thread_resolution": False,
+                "automatic_copilot_code_review_enabled": False,
+                "allowed_merge_methods": ["merge", "squash", "rebase"],
+            },
+        )
+        self.assertEqual(len(ruleset.bypass_actors), 1)
+        bypass_actor = ruleset.bypass_actors[0]
+        self.assertEqual(bypass_actor.actor_id, 5)
+        self.assertEqual(bypass_actor.actor_type, "RepositoryRole")
+        self.assertEqual(bypass_actor.bypass_mode, "always")
+        self.assertEqual(ruleset.current_user_can_bypass, "always")
+        self.assertEqual(
+            ruleset._links,
+            {
+                "self": {"href": "https://api.github.com/repos/PyGithub/PyGithub/rulesets/3474546"},
+                "html": {"href": "https://github.com/PyGithub/PyGithub/rules/3474546"},
+            },
+        )
+
+    def testGetRuleset(self):
+        ruleset = self.repo.get_ruleset(3474546)
+        self.assertEqual(ruleset.id, 3474546)
+        self.assertEqual(ruleset.name, "main protection")
+        self.assertEqual(ruleset.target, "branch")
+        self.assertEqual(ruleset.source_type, "Repository")
+        self.assertEqual(ruleset.source, "PyGithub/PyGithub")
+        self.assertEqual(ruleset.enforcement, "active")
+        self.assertEqual(ruleset.node_id, "RRS_lACqUmVwb3NpdG9yec43HleVzgA1BHI")
+        self.assertEqual(ruleset.created_at, datetime.fromisoformat("2025-01-30T22:27:33.194+01:00"))
+        self.assertEqual(ruleset.updated_at, datetime.fromisoformat("2025-01-30T22:27:33.194+01:00"))
+        self.assertEqual(
+            ruleset.conditions, {"ref_name": {"exclude": [], "include": ["refs/heads/master", "refs/heads/main"]}}
+        )
+        self.assertEqual(len(ruleset.rules), 6)
+        self.assertEqual(ruleset.rules[0].type, "deletion")
+        self.assertEqual(ruleset.rules[1].type, "non_fast_forward")
+        self.assertEqual(ruleset.rules[2].type, "creation")
+        self.assertEqual(ruleset.rules[3].type, "update")
+        self.assertEqual(ruleset.rules[3].parameters, {"update_allows_fetch_and_merge": True})
+        self.assertEqual(ruleset.rules[4].type, "required_signatures")
+        self.assertEqual(ruleset.rules[5].type, "pull_request")
+        self.assertEqual(
+            ruleset.rules[5].parameters,
+            {
+                "required_approving_review_count": 0,
+                "dismiss_stale_reviews_on_push": False,
+                "require_code_owner_review": False,
+                "require_last_push_approval": False,
+                "required_review_thread_resolution": False,
+                "automatic_copilot_code_review_enabled": False,
+                "allowed_merge_methods": ["merge", "squash", "rebase"],
+            },
+        )
+        self.assertEqual(len(ruleset.bypass_actors), 1)
+        bypass_actor = ruleset.bypass_actors[0]
+        self.assertEqual(bypass_actor.actor_id, 5)
+        self.assertEqual(bypass_actor.actor_type, "RepositoryRole")
+        self.assertEqual(bypass_actor.bypass_mode, "always")
+        self.assertEqual(ruleset.current_user_can_bypass, "always")
+        self.assertEqual(
+            ruleset._links,
+            {
+                "self": {"href": "https://api.github.com/repos/PyGithub/PyGithub/rulesets/3474546"},
+                "html": {"href": "https://github.com/PyGithub/PyGithub/rules/3474546"},
+            },
+        )
+
+    def testCreateRuleset(self):
+        ruleset = self.repo.create_ruleset(
+            name="new rule set",
+            target="branch",
+            enforcement="active",
+            bypass_actors=[{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}],
+            conditions={"ref_name": {"exclude": [], "include": ["refs/heads/master", "refs/heads/main"]}},
+            rules=[
+                {"type": "deletion"},
+                {"type": "non_fast_forward"},
+                {"type": "creation"},
+            ],
+        )
+        self.assertEqual(ruleset.id, 3490869)
+        self.assertEqual(ruleset.name, "new rule set")
+        self.assertEqual(ruleset.target, "branch")
+        self.assertEqual(ruleset.source_type, "Repository")
+        self.assertEqual(ruleset.source, "PyGithub/PyGithub")
+        self.assertEqual(ruleset.enforcement, "active")
+        self.assertEqual(ruleset.node_id, "RRS_lACqUmVwb3NpdG9yec43HleVzgA1RDU")
+        self.assertEqual(ruleset.created_at, datetime.fromisoformat("2025-01-31T20:59:12.515+01:00"))
+        self.assertEqual(ruleset.updated_at, datetime.fromisoformat("2025-01-31T20:59:12.515+01:00"))
+        self.assertEqual(
+            ruleset.conditions, {"ref_name": {"exclude": [], "include": ["refs/heads/master", "refs/heads/main"]}}
+        )
+        self.assertEqual(len(ruleset.rules), 3)
+        self.assertEqual(ruleset.rules[0].type, "deletion")
+        self.assertEqual(ruleset.rules[1].type, "non_fast_forward")
+        self.assertEqual(ruleset.rules[2].type, "creation")
+        self.assertEqual(len(ruleset.bypass_actors), 1)
+        bypass_actor = ruleset.bypass_actors[0]
+        self.assertEqual(bypass_actor.actor_id, 5)
+        self.assertEqual(bypass_actor.actor_type, "RepositoryRole")
+        self.assertEqual(bypass_actor.bypass_mode, "always")
+
+        self.assertEqual(ruleset.current_user_can_bypass, "always")
+        self.assertEqual(
+            ruleset._links,
+            {
+                "self": {"href": "https://api.github.com/repos/PyGithub/PyGithub/rulesets/3490869"},
+                "html": {"href": "https://github.com/PyGithub/PyGithub/rules/3490869"},
+            },
+        )
+
     def testGetAutomatedSecurityFixes(self):
         self.assertDictEqual(
             self.repo.get_automated_security_fixes(),
-            {"enabled": True, "paused": False},
+            {
+                "enabled": True,
+                "paused": False,
+                "url": "https://api.github.com/repos/PyGithub/PyGithub/automated-security-fixes",
+            },
         )
 
 
@@ -2284,10 +2574,70 @@ class LazyRepository(Framework.TestCase):
         self.repository_name = "PyGithub/PyGithub"
 
     def getLazyRepository(self):
-        return self.g.get_repo(self.repository_name, lazy=True)
+        return self.g.withLazy(True).get_repo(self.repository_name)
 
     def getEagerRepository(self):
-        return self.g.get_repo(self.repository_name, lazy=False)
+        return self.g.withLazy(False).get_repo(self.repository_name)
+
+    def testLazyAttributes(self):
+        repo = self.g.withLazy(True).get_repo("lazy/repo")
+        self.assertEqual(str(repo), 'Repository(full_name="lazy/repo")')
+        self.assertEqual(repo._identity, "lazy/repo")
+        self.assertTrue(is_undefined(repo._id))
+        self.assertEqual(repo.name, "repo")
+        self.assertEqual(repo.full_name, "lazy/repo")
+        self.assertEqual(repo.url, "/repos/lazy/repo")
+
+        repo = self.g.withLazy(True).get_repo(42)
+        self.assertEqual(str(repo), "Repository(id=42)")
+        self.assertEqual(repo._identity, "42")
+        self.assertEqual(repo.id, 42)
+        self.assertTrue(is_undefined(repo._name))
+        self.assertTrue(is_undefined(repo._full_name))
+        self.assertEqual(repo.url, "/repositories/42")
+
+    def testCreatFromUrl(self):
+        requester = mock.Mock(github.Requester.Requester, base_url="https://test.ing/api/", is_not_lazy=False)
+
+        for base_url in [requester.base_url[:-1], ""]:
+            repo = github.Repository.Repository(requester, url=f"{base_url}/repositories/12345")
+            self.assertEqual(repo.url, f"{base_url}/repositories/12345", msg=f"base url: '{base_url}'")
+            self.assertEqual(repo.id, 12345)
+            self.assertTrue(is_undefined(repo._full_name))
+            self.assertTrue(is_undefined(repo._name))
+
+            repo = github.Repository.Repository(requester, url=f"{base_url}/repos/login/name")
+            self.assertEqual(repo.url, f"{base_url}/repos/login/name", msg=f"base url: '{base_url}'")
+            self.assertTrue(is_undefined(repo._id))
+            self.assertEqual(repo.full_name, "login/name")
+            self.assertEqual(repo.name, "name")
+
+            repo = github.Repository.Repository(requester, url=f"{base_url}/repos/login/12345")
+            self.assertEqual(repo.url, f"{base_url}/repos/login/12345", msg=f"base url: '{base_url}'")
+            self.assertTrue(is_undefined(repo._id))
+            self.assertEqual(repo.full_name, "login/12345")
+            self.assertEqual(repo.name, "12345")
+
+    def testCreatFromAttributes(self):
+        requester = mock.Mock(github.Requester.Requester, base_url="https://test.ing/api/", is_not_lazy=False)
+
+        repo = github.Repository.Repository(requester, attributes={"id": 12345})
+        self.assertEqual(repo.url, "/repositories/12345")
+        self.assertEqual(repo.id, 12345)
+        self.assertTrue(is_undefined(repo._full_name))
+        self.assertTrue(is_undefined(repo._name))
+
+        repo = github.Repository.Repository(requester, attributes={"owner": {"login": "login"}, "name": "name"})
+        self.assertEqual(repo.url, "/repos/login/name")
+        self.assertTrue(is_undefined(repo._id))
+        self.assertEqual(repo.full_name, "login/name")
+        self.assertEqual(repo.name, "name")
+
+        repo = github.Repository.Repository(requester, attributes={"full_name": "full/name"})
+        self.assertEqual(repo.url, "/repos/full/name")
+        self.assertTrue(is_undefined(repo._id))
+        self.assertEqual(repo.full_name, "full/name")
+        self.assertEqual(repo.name, "name")
 
     def testGetIssues(self):
         lazy_repo = self.getLazyRepository()
@@ -2306,35 +2656,35 @@ class LazyRepository(Framework.TestCase):
         lazy_repo = self.getLazyRepository()
         self.assertTrue(lazy_repo.enable_vulnerability_alert())
 
-        lazy_repo = self.g.get_repo("random", lazy=True)
+        lazy_repo = self.g.withLazy(True).get_repo("random")
         self.assertFalse(lazy_repo.enable_vulnerability_alert())
 
     def testEnableAutomatedSecurityFixes(self):
         lazy_repo = self.getLazyRepository()
         self.assertTrue(lazy_repo.enable_automated_security_fixes())
 
-        lazy_repo = self.g.get_repo("random", lazy=True)
+        lazy_repo = self.g.withLazy(True).get_repo("random")
         self.assertFalse(lazy_repo.enable_automated_security_fixes())
 
     def testDisableAutomatedSecurityFixes(self):
         lazy_repo = self.getLazyRepository()
         self.assertTrue(lazy_repo.disable_automated_security_fixes())
 
-        lazy_repo = self.g.get_repo("random", lazy=True)
+        lazy_repo = self.g.withLazy(True).get_repo("random")
         self.assertFalse(lazy_repo.disable_automated_security_fixes())
 
     def testGetVulnerabilityAlert(self):
         lazy_repo = self.getEagerRepository()
         self.assertTrue(lazy_repo.get_vulnerability_alert())
 
-        lazy_repo = self.g.get_repo("random", lazy=True)
+        lazy_repo = self.g.withLazy(True).get_repo("random")
         self.assertFalse(lazy_repo.get_vulnerability_alert())
 
     def testDisableVulnerabilityAlert(self):
         lazy_repo = self.getLazyRepository()
         self.assertTrue(lazy_repo.disable_vulnerability_alert())
 
-        lazy_repo = self.g.get_repo("random", lazy=True)
+        lazy_repo = self.g.withLazy(True).get_repo("random")
         self.assertFalse(lazy_repo.disable_vulnerability_alert())
 
     def testChangeAutomateFixWhenNoVulnerabilityAlert(self):

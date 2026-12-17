@@ -21,6 +21,7 @@
 # Copyright 2024 Enrico Minack <github@enrico.minack.dev>                      #
 # Copyright 2024 Jirka Borovec <6035284+Borda@users.noreply.github.com>        #
 # Copyright 2025 Enrico Minack <github@enrico.minack.dev>                      #
+# Copyright 2026 Enrico Minack <github@enrico.minack.dev>                      #
 #                                                                              #
 # This file is part of PyGithub.                                               #
 # http://pygithub.readthedocs.io/                                              #
@@ -42,12 +43,24 @@
 
 from __future__ import annotations
 
+import warnings
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import github.GithubObject
 import github.HookResponse
-from github.GithubObject import Attribute, CompletableGithubObject, NotSet, Opt, is_optional, is_optional_list
+from github.GithubObject import (
+    Attribute,
+    CompletableGithubObject,
+    NotSet,
+    Opt,
+    is_defined,
+    is_optional,
+    is_optional_list,
+)
+
+if TYPE_CHECKING:
+    from github.HookResponse import HookResponse
 
 
 class Hook(CompletableGithubObject):
@@ -55,11 +68,13 @@ class Hook(CompletableGithubObject):
     This class represents Hooks.
 
     The reference can be found here
-    https://docs.github.com/en/rest/reference/repos#webhooks
+    https://docs.github.com/en/rest/orgs/webhooks
+    https://docs.github.com/en/rest/repos/webhooks
 
     The OpenAPI schema can be found at
 
     - /components/schemas/hook
+    - /components/schemas/org-hook
 
     """
 
@@ -70,7 +85,7 @@ class Hook(CompletableGithubObject):
         self._deliveries_url: Attribute[str] = NotSet
         self._events: Attribute[list[str]] = NotSet
         self._id: Attribute[int] = NotSet
-        self._last_response: Attribute[github.HookResponse.HookResponse] = NotSet
+        self._last_response: Attribute[HookResponse] = NotSet
         self._name: Attribute[str] = NotSet
         self._ping_url: Attribute[str] = NotSet
         self._test_url: Attribute[str] = NotSet
@@ -112,7 +127,7 @@ class Hook(CompletableGithubObject):
         return self._id.value
 
     @property
-    def last_response(self) -> github.HookResponse.HookResponse:
+    def last_response(self) -> HookResponse:
         self._completeIfNotSet(self._last_response)
         return self._last_response.value
 
@@ -148,28 +163,35 @@ class Hook(CompletableGithubObject):
 
     def delete(self) -> None:
         """
-        :calls: `DELETE /repos/{owner}/{repo}/hooks/{id} <https://docs.github.com/en/rest/reference/repos#webhooks>`_
+        :calls: `DELETE /orgs/{org}/hooks/{hook_id} <https://docs.github.com/en/rest/orgs/webhooks#delete-an-organization-webhook>`_
+        :calls: `DELETE /repos/{owner}/{repo}/hooks/{hook_id} <https://docs.github.com/en/rest/repos/webhooks#delete-a-repository-webhook>`_
         """
         headers, data = self._requester.requestJsonAndCheck("DELETE", self.url)
 
     def edit(
         self,
-        name: str,
-        config: dict,
+        name: Opt[str] = NotSet,
+        config: Opt[dict] = NotSet,
         events: Opt[list[str]] = NotSet,
         add_events: Opt[list[str]] = NotSet,
         remove_events: Opt[list[str]] = NotSet,
         active: Opt[bool] = NotSet,
     ) -> None:
         """
-        :calls: `PATCH /repos/{owner}/{repo}/hooks/{id} <https://docs.github.com/en/rest/reference/repos#webhooks>`_
+        The name argument is deprecated for repository hooks.
+
+        :calls: `PATCH /orgs/{org}/hooks/{hook_id} <https://docs.github.com/en/rest/orgs/webhooks#update-an-organization-webhook>`_
+        :calls: `PATCH /repos/{owner}/{repo}/hooks/{hook_id} <https://docs.github.com/en/rest/repos/webhooks#update-a-repository-webhook>`_
         """
-        assert isinstance(name, str), name
-        assert isinstance(config, dict), config
+        assert is_optional(name, str), name
+        assert is_optional(config, dict), config
         assert is_optional_list(events, str), events
         assert is_optional_list(add_events, str), add_events
         assert is_optional_list(remove_events, str), remove_events
         assert is_optional(active, bool), active
+        if is_defined(name) and self.url.startswith(f"{self.requester.base_url.rstrip('/')}/repos/"):
+            warnings.warn("Argument name is deprecated", category=DeprecationWarning)
+
         post_parameters = NotSet.remove_unset_items(
             {
                 "name": name,
@@ -183,16 +205,18 @@ class Hook(CompletableGithubObject):
 
         headers, data = self._requester.requestJsonAndCheck("PATCH", self.url, input=post_parameters)
         self._useAttributes(data)
+        self._set_complete()
 
     def test(self) -> None:
         """
-        :calls: `POST /repos/{owner}/{repo}/hooks/{id}/tests <https://docs.github.com/en/rest/reference/repos#webhooks>`_
+        :calls: `POST /repos/{owner}/{repo}/hooks/{hook_id}/tests <https://docs.github.com/en/rest/repos/webhooks#test-the-push-repository-webhook>`_
         """
         headers, data = self._requester.requestJsonAndCheck("POST", f"{self.url}/tests")
 
     def ping(self) -> None:
         """
-        :calls: `POST /repos/{owner}/{repo}/hooks/{id}/pings <https://docs.github.com/en/rest/reference/repos#webhooks>`_
+        :calls: `POST /orgs/{org}/hooks/{hook_id}/pings <https://docs.github.com/en/rest/orgs/webhooks#ping-an-organization-webhook>`_
+        :calls: `POST /repos/{owner}/{repo}/hooks/{hook_id}/pings <https://docs.github.com/en/rest/repos/webhooks#ping-a-repository-webhook>`_
         """
         headers, data = self._requester.requestJsonAndCheck("POST", f"{self.url}/pings")
 
@@ -209,6 +233,10 @@ class Hook(CompletableGithubObject):
             self._events = self._makeListOfStringsAttribute(attributes["events"])
         if "id" in attributes:  # pragma no branch
             self._id = self._makeIntAttribute(attributes["id"])
+        elif "url" in attributes and attributes["url"]:
+            id = attributes["url"].split("/")[-1]
+            if id.isnumeric():
+                self._id = self._makeIntAttribute(int(id))
         if "last_response" in attributes:  # pragma no branch
             self._last_response = self._makeClassAttribute(
                 github.HookResponse.HookResponse, attributes["last_response"]
