@@ -259,7 +259,6 @@ import github.Workflow
 import github.WorkflowJob
 import github.WorkflowRun
 from github import Consts
-from github.compat import deprecated
 from github.GithubObject import (
     Attribute,
     CompletableGithubObject,
@@ -3029,18 +3028,6 @@ class Repository(CompletableGithubObject):
             "commit": github.Commit.Commit(self._requester, headers, data["commit"], completed=True),
             "content": NotSet,
         }
-
-    @deprecated(
-        """
-        Repository.get_dir_contents() is deprecated, use
-        Repository.get_contents() instead.
-        """
-    )
-    def get_dir_contents(self, path: str, ref: Opt[str] = NotSet) -> list[ContentFile]:
-        """
-        :calls: `GET /repos/{owner}/{repo}/contents/{path} <https://docs.github.com/en/rest/reference/repos#contents>`_
-        """
-        return self.get_contents(path, ref=ref)  # type: ignore
 
     def get_contributors(self, anon: Opt[str] = NotSet) -> PaginatedList[NamedUser]:
         """

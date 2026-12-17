@@ -68,7 +68,6 @@ from typing import TYPE_CHECKING, Any, BinaryIO
 
 import github.GitReleaseAsset
 import github.NamedUser
-from github.compat import deprecated
 from github.GithubObject import Attribute, CompletableGithubObject, NotSet, Opt, is_optional
 from github.PaginatedList import PaginatedList
 
@@ -245,12 +244,6 @@ class GitRelease(CompletableGithubObject):
     def target_commitish(self) -> str:
         self._completeIfNotSet(self._target_commitish)
         return self._target_commitish.value
-
-    @property
-    @deprecated("Use name instead")
-    def title(self) -> str:
-        # alias for name
-        return self.name
 
     @property
     def updated_at(self) -> datetime:

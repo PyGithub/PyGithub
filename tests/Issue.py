@@ -62,7 +62,6 @@ class Issue(Framework.TestCase):
 
     def testAttributes(self):
         self.assertIsNone(self.issue.active_lock_reason)
-        self.assertEqual(self.issue.assignee.login, "jacquev6")
         self.assertListKeyEqual(self.issue.assignees, lambda a: a.login, ["jacquev6"])
         self.assertEqual(self.issue.author_association, "MEMBER")
         self.assertEqual(self.issue.body, "Body edited by PyGithub\n")
@@ -157,7 +156,6 @@ class Issue(Framework.TestCase):
         self.issue.edit(
             "Title edited by PyGithub",
             "Body edited by PyGithub",
-            gho.NotSet,
             "closed",
             milestone,
             ["Bug"],

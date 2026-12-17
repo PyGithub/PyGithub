@@ -77,7 +77,6 @@ import github.Permissions
 import github.Repository
 import github.TeamDiscussion
 from github import Consts
-from github.compat import deprecated
 from github.GithubException import UnknownObjectException
 from github.GithubObject import Attribute, CompletableGithubObject, NotSet, Opt, method_returns
 
@@ -285,17 +284,6 @@ class Team(CompletableGithubObject):
         self._completeIfNotSet(self._url)
         return self._url.value
 
-    @deprecated("Use add_membership instead")
-    def add_to_members(self, member: NamedUser) -> None:
-        """
-        This API call is deprecated. Use `add_membership` instead.
-        https://docs.github.com/en/rest/reference/teams#add-or-update-team-membership-for-a-user-legacy
-
-        :calls: `PUT /teams/{team_id}/members/{username} <https://docs.github.com/en/rest/reference/teams>`_
-        """
-        assert isinstance(member, github.NamedUser.NamedUser), member
-        headers, data = self._requester.requestJsonAndCheck("PUT", f"{self.url}/members/{member._identity}")
-
     def add_membership(self, member: NamedUser, role: Opt[str] = NotSet) -> None:
         """
         :calls: `PUT /teams/{team_id}/memberships/{username} <https://docs.github.com/en/rest/reference/teams>`_
@@ -351,26 +339,6 @@ class Team(CompletableGithubObject):
             return github.Permissions.Permissions(self._requester, headers, data["permissions"])
         except UnknownObjectException:
             return None
-
-    @deprecated(
-        """
-        Team.set_repo_permission() is deprecated, use Team.update_team_repository() instead.
-        """
-    )
-    def set_repo_permission(self, repo: str | Repository, permission: str) -> None:
-        """
-        :calls: `PUT /teams/{team_id}/repos/{owner}/{repo} <https://docs.github.com/en/rest/reference/teams>`_
-        :param repo: :class:`github.Repository.Repository`
-        :param permission: string
-        :rtype: None
-        """
-        assert isinstance(repo, (str, github.Repository.Repository)), repo
-        put_parameters = {
-            "permission": permission,
-        }
-        headers, data = self._requester.requestJsonAndCheck(
-            "PUT", f"{self.url}/repos/{github.Repository.Repository.as_url_param(repo)}", input=put_parameters
-        )
 
     def update_team_repository(self, repo: str | Repository, permission: str) -> bool:
         """
@@ -510,17 +478,6 @@ class Team(CompletableGithubObject):
         """
         assert isinstance(member, github.NamedUser.NamedUser), member
         headers, data = self._requester.requestJsonAndCheck("DELETE", f"{self.url}/memberships/{member._identity}")
-
-    @deprecated("Use remove_membership instead")
-    def remove_from_members(self, member: NamedUser) -> None:
-        """
-        This API call is deprecated. Use `remove_membership` instead:
-        https://docs.github.com/en/rest/reference/teams#add-or-update-team-membership-for-a-user-legacy
-
-        :calls: `DELETE /teams/{team_id}/members/{username} <https://docs.github.com/en/rest/reference/teams>`_
-        """
-        assert isinstance(member, github.NamedUser.NamedUser), member
-        headers, data = self._requester.requestJsonAndCheck("DELETE", f"{self.url}/members/{member._identity}")
 
     def remove_from_repos(self, repo: str | Repository) -> None:
         """
