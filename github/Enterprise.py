@@ -46,7 +46,6 @@ from typing import TYPE_CHECKING, Any
 
 import github.EnterpriseConsumedLicenses
 import github.Requester
-from github.compat import deprecated
 from github.GithubObject import Attribute, NonCompletableGithubObject, NotSet, is_defined, is_undefined
 
 if TYPE_CHECKING:
