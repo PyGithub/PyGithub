@@ -90,6 +90,20 @@ class PaginatedList(Framework.TestCase):
             self.assertEqual(self.list[0].id, 4772349)
             self.assertEqual(self.list[24].id, 4286936)
 
+    def testNegativeIntIndexing(self):
+        with self.replayData("PaginatedList.testIteration.txt"):
+            self.assertEqual(self.list[0].id, 4772349)
+            self.assertEqual(self.list[-1].id, 94898)
+            self.assertEqual(self.list[-333].id, 4772349)
+            with self.assertRaises(IndexError):
+                self.list[-334]
+
+    def testNegativeSliceIndexing(self):
+        with self.replayData("PaginatedList.testIteration.txt"):
+            self.assertListEqual([issue.id for issue in self.list[-2:]], [104702, 94898])
+            self.assertListEqual([issue.id for issue in self.list[330:-1]], [111018, 104702])
+            self.assertListEqual([issue.id for issue in self.list[-3::-1]][:2], [111018, 130269])
+
     def testReversedIterationWithSinglePage(self):
         r = self.list.reversed
         self.assertEqual(r[0].id, 4286936)
