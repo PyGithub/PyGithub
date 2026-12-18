@@ -2875,8 +2875,9 @@ class Repository(CompletableGithubObject):
         :param ruleset_id: int
         """
         assert isinstance(ruleset_id, int), ruleset_id
+        attrs = {"id": ruleset_id}
         url = f"{self.url}/rulesets/{ruleset_id}"
-        return github.Ruleset.Ruleset(self._requester, url=url)
+        return github.Ruleset.Ruleset(self._requester, url=url, attributes=attrs)
 
     def create_ruleset(
         self,
