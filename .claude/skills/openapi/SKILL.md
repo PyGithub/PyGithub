@@ -89,10 +89,10 @@ Overwrite an existing index file if needed without asking for approval.
 
 ### compare-verbs
 Compares the verb findings of two index files created with `index --check-verbs`. Verb findings are methods where the verb
-in the `:calls:` doc-string does not match the code. Reports new and resolved findings. With `--exit-code`, new findings
-are indicated via non-zero exit code.
+in the `:calls:` doc-string does not match the code. Reports new and resolved findings. With `--fail-on-regression`, new
+findings are indicated via non-zero exit code, resolved and existing findings are not.
 ```
-usage: openapi.py compare-verbs [-h] base_index head_index
+usage: openapi.py compare-verbs [-h] [--fail-on-regression] base_index head_index
 ```
 
 ### suggest

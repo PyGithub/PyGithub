@@ -4782,7 +4782,7 @@ class OpenApi:
 
         return changed
 
-    def compare_verbs(self, base_index: str, head_index: str) -> bool:
+    def compare_verbs(self, base_index: str, head_index: str, fail_on_regression: bool) -> bool:
         def read_findings(index_filename: str) -> list[VerbFinding]:
             findings = self.read_json(index_filename).get("verb_findings")
             if findings is None:
@@ -4802,7 +4802,10 @@ class OpenApi:
                 print()
         print(f"Found {len(new)} new, {len(resolved)} resolved and {len(head) - len(new)} existing verb findings")
 
-        return len(new) > 0
+        if fail_on_regression and new:
+            sys.exit(1)
+
+        return bool(new or resolved)
 
     @staticmethod
     def parse_args():
@@ -4836,8 +4839,13 @@ class OpenApi:
 
         compare_verbs_parser = subparsers.add_parser(
             "compare-verbs",
-            description="Compare the verb findings of two indices created with --check-verbs. "
-            "With --exit-code, new findings are indicated via non-zero exit code.",
+            description="Compare the verb findings of two indices created with --check-verbs.",
+        )
+        compare_verbs_parser.add_argument(
+            "--fail-on-regression",
+            default=False,
+            action="store_true",
+            help="Indicate new findings via non-zero exit code, resolved and existing findings do not fail",
         )
         compare_verbs_parser.add_argument("base_index", help="Path of index file to compare against")
         compare_verbs_parser.add_argument("head_index", help="Path of index file to look for new findings")
@@ -4965,7 +4973,7 @@ class OpenApi:
                 self.args.dry_run,
             )
         elif self.args.subcommand == "compare-verbs":
-            changes = self.compare_verbs(self.args.base_index, self.args.head_index)
+            changes = self.compare_verbs(self.args.base_index, self.args.head_index, self.args.fail_on_regression)
         elif self.args.subcommand == "suggest":
             if self.args.component == "paths":
                 changes = self.suggest_paths(
