@@ -1,3 +1,4 @@
++ cp -r github github.orig
 + echo '{"known method verbs": {"NamedUser.get_repos": "GET"}}'
 + python scripts/openapi.py index --check-verbs github base.index
 Indexing 13 Python files
@@ -34,3 +35,5 @@ Found 2 new, 0 resolved and 0 existing verb findings
 + tail -n 1 error.log
 RuntimeError: Index has been created without --check-verbs: openapi.index
 + rm base.index head.index error.log
++ rm -r github
++ mv github.orig github

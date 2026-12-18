@@ -1,3 +1,5 @@
+# changes to github are reverted at the end to not leak into subsequent tests
+cp -r github github.orig
 # verb findings are stored in the index and can be compared
 echo '{"known method verbs": {"NamedUser.get_repos": "GET"}}' > github/openapi.index.json
 python scripts/openapi.py index --check-verbs github base.index
@@ -15,3 +17,5 @@ if python scripts/openapi.py compare verbs --fail-on-regression base.index head.
 if python scripts/openapi.py compare verbs --fail-on-regression base.index openapi.index 2> error.log; then false; fi
 tail -n 1 error.log
 rm base.index head.index error.log
+rm -r github
+mv github.orig github
