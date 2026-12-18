@@ -1,0 +1,36 @@
++ echo '{"known method verbs": {"NamedUser.get_repos": "GET"}}'
++ python scripts/openapi.py index --check-verbs github base.index
+Indexing 13 Python files
+Indexed 23 classes
+Indexed 6 paths
+Indexed 41 schemas
++ sed -i -e 's#:calls: `GET /repos/{owner}/{repo}/stargazers#:calls: `POST /repos/{owner}/{repo}/stargazers#' github/Repository.py
++ sed -i -e 's#:calls: `GET /users/{username}/repos#:calls: `PUT /users/{username}/repos#' github/NamedUser.py
++ python scripts/openapi.py index --check-verbs github head.index
+Indexing 13 Python files
+Method NamedUser.get_repos is known to call "GET", but doc-string says "PUT"
+Not found any "POST" call in Repository.get_stargazers
+- calls self._requester.requestJsonAndCheck("GET", f"{self.url}/stargazers")
+Indexed 23 classes
+Indexed 6 paths
+Indexed 41 schemas
++ python scripts/openapi.py --exit-code compare-verbs head.index head.index
+Found 0 new, 0 resolved and 2 existing verb findings
++ python scripts/openapi.py --exit-code compare-verbs head.index base.index
+Resolved verb findings:
+NamedUser.py: Method NamedUser.get_repos is known to call "GET", but doc-string says "PUT"
+Repository.py: Not found any "POST" call in Repository.get_stargazers
+- calls self._requester.requestJsonAndCheck("GET", f"{self.url}/stargazers")
+
+Found 0 new, 2 resolved and 0 existing verb findings
++ python scripts/openapi.py --exit-code compare-verbs base.index head.index
+New verb findings:
+NamedUser.py: Method NamedUser.get_repos is known to call "GET", but doc-string says "PUT"
+Repository.py: Not found any "POST" call in Repository.get_stargazers
+- calls self._requester.requestJsonAndCheck("GET", f"{self.url}/stargazers")
+
+Found 2 new, 0 resolved and 0 existing verb findings
++ python scripts/openapi.py --exit-code compare-verbs base.index openapi.index
++ tail -n 1 error.log
+RuntimeError: Index has been created without --check-verbs: openapi.index
++ rm base.index head.index error.log

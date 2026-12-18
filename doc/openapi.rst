@@ -154,7 +154,7 @@ The main script to leverage the OpenAPI spec is the ``scripts/openapi.py`` CLI.
 
 Run ``python scripts/openapi.py --help`` or ``python scripts/openapi.py COMMAND --help`` for help::
 
-    usage: openapi.py [-h] [--dry-run] [--exit-code] [--verbose] {fetch,index,suggest,apply,create} ...
+    usage: openapi.py [-h] [--dry-run] [--exit-code] [--verbose] {fetch,index,compare-verbs,suggest,apply,create} ...
 
     Applies OpenAPI spec to PyGithub GithubObject classes
 

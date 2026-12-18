@@ -87,6 +87,14 @@ usage: openapi.py index [-h] [--check-verbs] github_path [spec] index_filename
 ```
 Overwrite an existing index file if needed without asking for approval.
 
+### compare-verbs
+Compares the verb findings of two index files created with `index --check-verbs`. Verb findings are methods where the verb
+in the `:calls:` doc-string does not match the code. Reports new and resolved findings. With `--exit-code`, new findings
+are indicated via non-zero exit code.
+```
+usage: openapi.py compare-verbs [-h] base_index head_index
+```
+
 ### suggest
 These sub-commands exist:
 - suggest paths

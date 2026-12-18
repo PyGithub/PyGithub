@@ -256,18 +256,16 @@ jobs:
           set -euo pipefail
 
           echo "::group::Head verb checking:"
-          python head/scripts/openapi.py --verbose index --check-verbs head/github openapi.head.index | tee verbs.head.txt
+          python head/scripts/openapi.py --verbose index --check-verbs head/github openapi.head.index
           echo "::endgroup::"
 
           echo "::group::Base verb checking:"
-          python head/scripts/openapi.py --verbose index --check-verbs base/github openapi.base.index | tee verbs.base.txt
+          python head/scripts/openapi.py --verbose index --check-verbs base/github openapi.base.index
           echo "::endgroup::"
 
-          if ! (diff <(grep -v -E -e "^Index(ing|ed) " verbs.base.txt) <(grep -v -E -e "^Index(ing|ed) " verbs.head.txt) > diff.txt)
+          # only new findings fail this job
+          if ! python head/scripts/openapi.py --exit-code compare-verbs openapi.base.index openapi.head.index
           then
-            echo ""
-            echo "Difference:"
-            cat diff.txt
             echo ""
             echo "To fix this revisit the verbs in :calls: doc-string line of the respective method."
             echo ""
