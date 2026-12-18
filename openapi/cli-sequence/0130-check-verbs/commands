@@ -1,0 +1,21 @@
+# changes to github are reverted at the end to not leak into subsequent tests
+cp -r github github.orig
+# verb findings are stored in the index and can be compared
+echo '{"known method verbs": {"NamedUser.get_repos": "GET"}}' > github/openapi.index.json
+python scripts/openapi.py index --check-verbs github base.index
+# introduce a verb that contradicts the code and one that contradicts the known verb
+sed -i -e 's#:calls: `GET /repos/{owner}/{repo}/stargazers#:calls: `POST /repos/{owner}/{repo}/stargazers#' github/Repository.py
+sed -i -e 's#:calls: `GET /users/{username}/repos#:calls: `PUT /users/{username}/repos#' github/NamedUser.py
+python scripts/openapi.py index --check-verbs github head.index
+# existing findings are no regression
+python scripts/openapi.py compare verbs --fail-on-regression head.index head.index
+# resolved findings are no regression
+python scripts/openapi.py compare verbs --fail-on-regression head.index base.index
+# new findings are a regression
+if python scripts/openapi.py compare verbs --fail-on-regression base.index head.index; then false; fi
+# an index without verb findings must not pass
+if python scripts/openapi.py compare verbs --fail-on-regression base.index openapi.index 2> error.log; then false; fi
+tail -n 1 error.log
+rm base.index head.index error.log
+rm -r github
+mv github.orig github

@@ -970,6 +970,52 @@ class CstTransformerBase(cst.CSTTransformer, CstMethods, abc.ABC):
         return node
 
 
+@dataclasses.dataclass(frozen=True)
+class VerbFinding:
+    """
+    A method where the verb in the :calls: doc-string does not match the code or the known method verbs.
+
+    Findings are equal if they are about the same method and verbs, no matter where the method is defined or what it
+    calls instead.
+    """
+
+    method: str
+    documented_verb: str
+    # verb configured in github/openapi.index.json, None if there is none and the verb was looked up in the code
+    known_verb: str | None
+    filename: str = dataclasses.field(compare=False)
+    # calls found in the code, if there is no known verb
+    calls: tuple[str, ...] = dataclasses.field(default=(), compare=False)
+
+    @staticmethod
+    def from_dict(data: dict[str, Any]) -> VerbFinding:
+        return VerbFinding(**{**data, "calls": tuple(data["calls"])})
+
+    def __str__(self) -> str:
+        if self.known_verb is not None:
+            return (
+                f'Method {self.method} is known to call "{self.known_verb}", '
+                f'but doc-string says "{self.documented_verb}"'
+            )
+        return "\n".join(
+            [f'Not found any "{self.documented_verb}" call in {self.method}']
+            + [f"- calls {call}" for call in self.calls]
+        )
+
+
+@dataclasses.dataclass(frozen=True)
+class FileIndexResult:
+    """
+    Insights from indexing a single file.
+
+    Workers must return insights rather than print them. They are terminated without flushing their stdout, so anything
+    they print gets lost at random.
+    """
+
+    class_names: list[str]
+    verb_findings: list[VerbFinding]
+
+
 class IndexPythonClassesVisitor(CstVisitorBase):
     # This visitor does not work with classes that have inner classes
     # except for inner classes defined at the top of the outer class
@@ -993,6 +1039,8 @@ class IndexPythonClassesVisitor(CstVisitorBase):
         self._properties = {}
         self._methods = {}
         self._method_verbs = method_verbs
+        self._class_names = []
+        self._verb_findings = []
 
     def module(self, module: str):
         self._module = module
@@ -1010,9 +1058,12 @@ class IndexPythonClassesVisitor(CstVisitorBase):
     def classes(self) -> dict[str, Any]:
         return self._classes
 
+    @property
+    def result(self) -> FileIndexResult:
+        return FileIndexResult(self._class_names, self._verb_findings)
+
     @staticmethod
-    def process_class_def(node: cst.ClassDef, classes: dict[str, Any]) -> dict[str, Any]:
-        class_name_short = node.name.value
+    def process_class_def(node: cst.ClassDef) -> dict[str, Any]:
         class_docstring = get_class_docstring(node)
         class_docstring = class_docstring.strip('"\r\n ') if class_docstring else None
         class_schemas = []
@@ -1036,9 +1087,6 @@ class IndexPythonClassesVisitor(CstVisitorBase):
                         if schema not in class_schemas:
                             class_schemas.append(schema)
 
-        if class_name_short in classes:
-            print(f"Duplicate class definition for {class_name_short}")
-
         # TODO: ideally, the key should be the fully qualified class name and there
         #       should be an index from class_name to the fully qualified class name
         return {
@@ -1051,13 +1099,13 @@ class IndexPythonClassesVisitor(CstVisitorBase):
     def visit_ClassDef(self, node: cst.ClassDef) -> bool | None:
         super().visit_ClassDef(node)
         class_name = self.current_class_name
-        self._class = self.process_class_def(node, self._classes)
+        self._class = self.process_class_def(node)
         self._class.update(name=class_name)
 
     def leave_ClassDef(self, node: cst.ClassDef) -> bool | None:
         class_name = self.current_class_name
         class_name_short = node.name.value
-        self._class = self.process_class_def(node, self._classes)
+        self._class = self.process_class_def(node)
         self._class.update(
             **{
                 "name": class_name,
@@ -1071,6 +1119,7 @@ class IndexPythonClassesVisitor(CstVisitorBase):
             }
         )
         self._classes[class_name_short] = self._class
+        self._class_names.append(class_name_short)
 
         self._ids = []
         self._properties = {}
@@ -1185,11 +1234,10 @@ class IndexPythonClassesVisitor(CstVisitorBase):
 
                     if full_method_name in self._method_verbs:
                         # these are methods configured in the github/openapi.index.json file
-                        known_verb = f'"{self._method_verbs[full_method_name]}"'
-                        if known_verb != quoted_verb:
-                            print(
-                                f"Method {full_method_name} is known to call {known_verb}, "
-                                f"but doc-string says {quoted_verb}"
+                        known_verb = self._method_verbs[full_method_name]
+                        if known_verb != verb:
+                            self._verb_findings.append(
+                                VerbFinding(full_method_name, verb, known_verb, Path(self._filename).name)
                             )
                     else:
                         # detect method from code
@@ -1257,9 +1305,15 @@ class IndexPythonClassesVisitor(CstVisitorBase):
                                 and args[0] == quoted_verb
                                 for func, args, base in calls
                             ):
-                                print(f"Not found any {quoted_verb} call in {self.current_class_name}.{method_name}")
-                                for func, args, base in calls:
-                                    print(f"- calls {func}({', '.join(args)})")
+                                self._verb_findings.append(
+                                    VerbFinding(
+                                        full_method_name,
+                                        verb,
+                                        None,
+                                        Path(self._filename).name,
+                                        tuple(f"{func}({', '.join(args)})" for func, args, base in calls),
+                                    )
+                                )
                             # else:
                             #    # check if the found verb depends on a base class, which we cannot test here
                             #    if not any(
@@ -3275,7 +3329,7 @@ class IndexFileWorker:
             with index_config_file.open("r") as r:
                 self.config = json.load(r)
 
-    def index_file(self, filename: str):
+    def index_file(self, filename: str) -> FileIndexResult:
         with open(filename) as r:
             code = "".join(r.readlines())
 
@@ -3294,6 +3348,7 @@ class IndexFileWorker:
             tree.visit(visitor)
             # return path dict populated by this worker through 'paths' argument
             self.paths.append(paths)
+            return visitor.result
         except Exception as e:
             raise RuntimeError(f"Failed to parse {filename}", e)
 
@@ -3757,7 +3812,7 @@ class OpenApi:
                 ignored_schemas = json.load(r).get("ignored OpenAPI schemas", [])
             config["ignored_schemas"] = ignored_schemas
 
-        files = [f for f in listdir(github_path) if isfile(join(github_path, f)) and f.endswith(".py")]
+        files = sorted(f for f in listdir(github_path) if isfile(join(github_path, f)) and f.endswith(".py"))
         print(f"Indexing {len(files)} Python files")
 
         # index files in parallel
@@ -3769,9 +3824,18 @@ class OpenApi:
                 raise RuntimeError(f"Cannot check verbs without config: {config_file}")
             indexer = IndexFileWorker(spec, classes, config_file, paths, check_verbs)
             with multiprocessing.Pool() as pool:
-                pool.map(indexer.index_file, iterable=[join(github_path, file) for file in files])
+                results = pool.map(indexer.index_file, iterable=[join(github_path, file) for file in files])
             classes = dict(classes)
             paths = merge_paths(paths)
+
+        class_names = Counter(class_name for result in results for class_name in result.class_names)
+        for class_name, count in class_names.items():
+            if count > 1:
+                print(f"Duplicate class definition for {class_name}")
+
+        verb_findings = [finding for result in results for finding in result.verb_findings]
+        for finding in verb_findings:
+            print(finding)
 
         # construct inheritance list
         while self.extend_inheritance(classes):
@@ -3863,6 +3927,8 @@ class OpenApi:
                 "schema_to_classes": schema_to_classes,
             },
         }
+        if check_verbs:
+            data["verb_findings"] = [dataclasses.asdict(finding) for finding in verb_findings]
 
         if spec_file is not None:
             print("Indexing OpenAPI spec")
@@ -4716,6 +4782,31 @@ class OpenApi:
 
         return changed
 
+    def compare_verbs(self, base_index: str, head_index: str, fail_on_regression: bool) -> bool:
+        def read_findings(index_filename: str) -> list[VerbFinding]:
+            findings = self.read_json(index_filename).get("verb_findings")
+            if findings is None:
+                raise RuntimeError(f"Index has been created without --check-verbs: {index_filename}")
+            return [VerbFinding.from_dict(finding) for finding in findings]
+
+        base = read_findings(base_index)
+        head = read_findings(head_index)
+        new = [finding for finding in head if finding not in base]
+        resolved = [finding for finding in base if finding not in head]
+
+        for title, findings in [("Resolved", resolved), ("New", new)]:
+            if findings:
+                print(f"{title} verb findings:")
+                for finding in findings:
+                    print(f"{finding.filename}: {finding}")
+                print()
+        print(f"Found {len(new)} new, {len(resolved)} resolved and {len(head) - len(new)} existing verb findings")
+
+        if fail_on_regression and new:
+            sys.exit(1)
+
+        return bool(new or resolved)
+
     @staticmethod
     def parse_args():
         args_parser = argparse.ArgumentParser(
@@ -4745,6 +4836,22 @@ class OpenApi:
         index_parser.add_argument("github_path", help="Path to PyGithub Python files")
         index_parser.add_argument("spec", help="Github API OpenAPI spec file", nargs="?")
         index_parser.add_argument("index_filename", help="Path of index file")
+
+        compare_parser = subparsers.add_parser("compare", description="Compare two indices")
+        compare_component_parsers = compare_parser.add_subparsers(dest="component", required=True)
+        compare_verbs_parser = compare_component_parsers.add_parser(
+            "verbs",
+            help="Compare verb findings",
+            description="Compare the verb findings of two indices created with --check-verbs.",
+        )
+        compare_verbs_parser.add_argument(
+            "--fail-on-regression",
+            default=False,
+            action="store_true",
+            help="Indicate new findings via non-zero exit code, resolved and existing findings do not fail",
+        )
+        compare_verbs_parser.add_argument("base_index", help="Path of index file to compare against")
+        compare_verbs_parser.add_argument("head_index", help="Path of index file to look for new findings")
 
         suggest_parser = subparsers.add_parser("suggest")
         suggest_component_parsers = suggest_parser.add_subparsers(dest="component", required=True)
@@ -4868,6 +4975,9 @@ class OpenApi:
                 self.args.check_verbs,
                 self.args.dry_run,
             )
+        elif self.args.subcommand == "compare":
+            if self.args.component == "verbs":
+                changes = self.compare_verbs(self.args.base_index, self.args.head_index, self.args.fail_on_regression)
         elif self.args.subcommand == "suggest":
             if self.args.component == "paths":
                 changes = self.suggest_paths(
