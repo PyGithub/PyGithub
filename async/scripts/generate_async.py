@@ -439,12 +439,6 @@ PATCHES: dict[str, list[Patch]] = {
             replace="async def __aiter__(self) -> AsyncIterator[T]:",
         ),
         Patch(
-            reason="pages() fetches pages while iterating, so it is an async generator: annotate it as such",
-            regex=True,
-            match=r"(?:async )?def pages\(self\)\s*->\s*Iterator\[Page\[T\]\]:",
-            replace="async def pages(self) -> AsyncIterator[Page[T]]:",
-        ),
-        Patch(
             reason="_Slice.__aiter__ must use the async getitem() (subscript would call sync __getitem__)",
             regex=True,
             match=r"(\s+)yield (?:await )?(self\.__list)\[index\]",
@@ -751,6 +745,9 @@ class IOAnalyzer:
     def __init__(self):
         # class_name -> set of method names that need to be async
         self.async_methods: dict[str, set[str]] = {}
+        # class_name -> subset of async_methods that are generators, i.e. that become async generators:
+        # calling these returns an async iterator, which must be iterated with `async for`, not awaited
+        self.async_generators: dict[str, set[str]] = {}
         # class_name -> True  (class itself needs async variant)
         self.async_classes: set[str] = set()
         # file stem -> AST module
@@ -2120,6 +2117,60 @@ class IOAnalyzer:
                 # Also track these as promoted properties
                 self.promoted_properties.setdefault(cls_name, set()).update(overlap)
 
+        # Now that all async methods are known, identify those that become async generators
+        for cls_name, methods in self.async_methods.items():
+            cls_node = self._get_class_node(cls_name)
+            if cls_node is None:
+                continue
+            generators = {
+                item.name
+                for item in cls_node.body
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and item.name in methods
+                and self._is_generator(item)
+            }
+            if generators:
+                self.async_generators[cls_name] = generators
+                logger.debug("analyze: async generators %s: %s", cls_name, sorted(generators))
+
+    @staticmethod
+    def _is_generator(func: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+        """
+        Whether the function itself yields, ignoring any yield inside nested functions, lambdas and classes.
+        """
+        nodes: list[ast.AST] = list(func.body)
+        while nodes:
+            node = nodes.pop()
+            if isinstance(node, (ast.Yield, ast.YieldFrom)):
+                return True
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+                nodes.extend(ast.iter_child_nodes(node))
+        return False
+
+    def is_async_generator_call(self, class_name: str | None, call: ast.expr) -> bool:
+        """
+        Whether the expression, found in the given class, calls a method that becomes an async generator.
+
+        Calls on ``self`` and ``super()`` are resolved through the class and its ancestors. The type of any other object
+        is not known here, so those are only matched if all async methods of that name are generators.
+
+        """
+        if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Attribute):
+            return False
+        method, obj = call.func.attr, call.func.value
+        is_self = isinstance(obj, ast.Name) and obj.id == "self"
+        is_super = isinstance(obj, ast.Call) and isinstance(obj.func, ast.Name) and obj.func.id == "super"
+        if class_name is not None and (is_self or is_super):
+            ancestors = self._get_mro(class_name)
+            for cls in ancestors if is_super else [class_name, *ancestors]:
+                # private methods may be called by their mangled name
+                name = method.removeprefix(f"_{cls}") if method.startswith(f"_{cls}__") else method
+                if name in self.async_methods.get(cls, set()):
+                    return name in self.async_generators.get(cls, set())
+            return False
+        owners = [cls for cls, methods in self.async_methods.items() if method in methods]
+        return bool(owners) and all(method in self.async_generators.get(cls, set()) for cls in owners)
+
     def entry_point_classes(self) -> list[tuple[str, str]]:
         """
         Classes that construct their own Requester, the user-facing entry points.
@@ -2344,6 +2395,11 @@ class AsyncTransformer:
         # to an explicit element loop in every async def body (generic).
         lines = self._fix_yield_from_in_async_defs(lines)
         logger.debug("transform[%s]: step 9b — rewrote yield from in async defs", stem)
+
+        # 9c) Calling an async generator returns an async iterator, not an awaitable:
+        # iterate it with `async for` rather than awaiting it, and annotate it as such (generic).
+        lines = self._fix_async_generators(lines, stem)
+        logger.debug("transform[%s]: step 9c — fixed async generators", stem)
 
         # 11) Add close() await patterns
         lines = self._add_close_awaits(lines, stem)
@@ -5125,6 +5181,101 @@ class AsyncTransformer:
             return f"{indent}for element in {expr}:\n{indent}    yield element"
 
         return cls._transform_async_def_lines(src, transform)
+
+    # Return annotations of generators and their counterparts for async generators
+    _ASYNC_GENERATOR_ANNOTATIONS = {
+        "Generator": "AsyncGenerator",
+        "Iterable": "AsyncIterable",
+        "Iterator": "AsyncIterator",
+    }
+
+    def _fix_async_generators(self, src: str, stem: str) -> str:
+        """
+        Fix the definitions and the calls of methods that became async generators.
+
+        All calls of async methods have been awaited by now. However, calling an async generator does not return an
+        awaitable but an async iterator::
+
+            for page in await self.pages():   ->   async for page in self.pages():
+            def pages(self) -> Iterator[T]:   ->   def pages(self) -> AsyncIterator[T]:
+
+        """
+        if not any(
+            f"{method}(" in src for generators in self.analyzer.async_generators.values() for method in generators
+        ):
+            return src
+
+        # AST column offsets count utf-8 bytes, so edit the encoded lines
+        lines = [line.encode("utf-8") for line in src.split("\n")]
+        edits: list[tuple[int, int, int, bytes]] = []  # line index, start, end, replacement
+        imports: set[str] = set()
+        iterated: set[ast.expr] = set()  # awaited generator calls that a loop or comprehension iterates over
+
+        def is_awaited_generator(class_name: str | None, node: ast.expr) -> bool:
+            return isinstance(node, ast.Await) and self.analyzer.is_async_generator_call(class_name, node.value)
+
+        def fix_annotation(returns: ast.expr | None) -> None:
+            name = returns.value if isinstance(returns, ast.Subscript) else returns
+            sync_name = name.attr if isinstance(name, ast.Attribute) else name.id if isinstance(name, ast.Name) else ""
+            async_name = self._ASYNC_GENERATOR_ANNOTATIONS.get(sync_name)
+            if name is None or async_name is None:
+                return
+            edits.append((name.lineno - 1, name.col_offset, name.end_col_offset, async_name.encode()))
+            imports.add(async_name)
+            # Generator[Yield, Send, Return], but AsyncGenerator[Yield, Send]
+            args = returns.slice if isinstance(returns, ast.Subscript) else None
+            if sync_name == "Generator" and isinstance(args, ast.Tuple) and len(args.elts) == 3:
+                send, ret = args.elts[1:]
+                if send.end_lineno == ret.end_lineno:
+                    edits.append((send.end_lineno - 1, send.end_col_offset, ret.end_col_offset, b""))
+
+        def visit(node: ast.AST, class_name: str | None) -> None:
+            if isinstance(node, ast.ClassDef):
+                class_name = node.name
+                for item in node.body:
+                    if isinstance(item, ast.AsyncFunctionDef) and item.name in self.analyzer.async_generators.get(
+                        class_name, set()
+                    ):
+                        fix_annotation(item.returns)
+
+            if isinstance(node, ast.For) and is_awaited_generator(class_name, node.iter):
+                edits.append((node.lineno - 1, node.col_offset, node.col_offset, b"async "))
+                iterated.add(node.iter)
+            elif isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+                for comp in node.generators:
+                    if not comp.is_async and is_awaited_generator(class_name, comp.iter):
+                        # comprehensions have no position, but their `for` is the last one before the target
+                        line_no = comp.target.lineno - 1
+                        start = lines[line_no].rfind(b"for", 0, comp.target.col_offset)
+                        assert start >= 0, f"{stem}:{line_no + 1}: `for` of comprehension not found"
+                        edits.append((line_no, start, start, b"async "))
+                        iterated.add(comp.iter)
+
+            for child in ast.iter_child_nodes(node):
+                visit(child, class_name)
+
+            if isinstance(node, ast.Await) and is_awaited_generator(class_name, node):
+                start = node.col_offset
+                edits.append((node.lineno - 1, start, start + len(b"await "), b""))
+                if node not in iterated:
+                    logger.warning(
+                        "%s:%d: result of async generator is not iterated directly, check the generated code: %s",
+                        stem,
+                        node.lineno,
+                        ast.unparse(node.value),
+                    )
+
+        visit(ast.parse(src), None)
+
+        for line_no, start, end, replacement in sorted(edits, reverse=True):
+            line = lines[line_no]
+            lines[line_no] = line[:start] + replacement + line[end:]
+        src = "\n".join(line.decode("utf-8") for line in lines)
+
+        for name in sorted(imports):
+            if not re.search(rf"^from (?:collections\.abc|typing) import .*\b{name}\b", src, re.MULTILINE):
+                src = self._prepend_import(src, f"from collections.abc import {name}\n")
+        return src
 
     def _fix_issubclass_dual_class(self, src: str) -> str:
         """
