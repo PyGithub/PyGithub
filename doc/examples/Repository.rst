@@ -148,6 +148,14 @@ Get a specific content file
     ...
     ContentFile(path="README.md")
 
+Pass ``ref`` to read the file from a branch, tag, or commit SHA. For a UTF-8
+text file, use ``decoded_content`` to get the file bytes and decode them:
+
+.. code-block:: python
+
+    >>> contents = repo.get_contents("README.md", ref="main")
+    >>> text = contents.decoded_content.decode("utf-8")
+
 Create a new file in the repository
 -----------------------------------
 
