@@ -134,6 +134,88 @@ jobs:
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f  # v7.0.0
 
+  diff-async:
+    name: "diff async"
+    #needs: [test]
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          path: head
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: Diff async code
+        shell: bash
+        env:
+          RUFF_NO_CACHE: "true"
+        run: |
+          # diffing async code
+          set -euo pipefail
+
+          cp -r head head-before
+          cp base/async/scripts/generate_async.py head-before/async/scripts/generate_async.py
+
+          for dir in base head head-before; do
+            python -m venv $dir/.venv > $dir.log 2>&1
+            $dir/.venv/bin/pip install -r $dir/async/requirements/scripts.txt >> $dir.log 2>&1
+            $dir/scripts/sync_async.sh >> $dir.log 2>&1
+            ($dir/.venv/bin/python $dir/async/scripts/generate_async.py || touch $dir.failed) >> $dir.log 2>&1 &
+          done
+
+          echo "generating base and head async code..."
+          wait
+          cp -r head head-after
+          [ -e head.failed ] && touch head-after.failed && cp head.log head-after.log
+
+          for compare in head-before…head-after base…head
+          do
+            unset LC_ALL
+            IFS=… read left right <<<"$compare"
+            echo "::group::diff $compare"
+            if [[ -e "$left.failed" ]] || [[ -e "$right.failed" ]]; then
+              for side in $left $right; do
+                if [[ -e "$side.failed" ]]; then
+                  echo "generating $side async code failed:"
+                  # the log file is controlled by the PR and must not be interpreted as a workflow command (see below)
+                  sed -e 's/[^[:print:][:blank:]]/?/g' -e 's/##\[/#\\#[/g' -e 's/^[[:blank:]]*::/\\&/' -e '$a\' "$side.log"
+                fi
+              done
+              echo "::endgroup::"
+              continue
+            fi
+
+            # diff output and bash patterns below operate on bytes
+            export LC_ALL=C
+            diff -r $left/async/ $right/async/ | while IFS= read -r line
+            do
+              if [[ "$line" == "diff -r $left/async/"*" $right/async/"* ]] || [[ "$line" == "Only in $left/async/"*": "* ]] || [[ "$line" == "Only in $right/async/"*": "* ]]
+              then
+                echo "::endgroup::"
+                filename="$line"
+                filename="${filename/#*$left\/async\//}"
+                filename="${filename/#*$right\/async\//}"
+                filename="${filename/: //}"
+                # runner unescapes %0A etc. in the group title
+                filename="${filename//%/%25}"
+                echo "::group::- $filename"
+              fi
+              # $line is controlled by the PR and must not be interpreted as a workflow command:
+              # mask control and non-ASCII characters (the runner splits lines at \r and ignores invisible characters),
+              # break up ##[ (detected anywhere in a line); diff lines never start with ::
+              line="${line//[^[:print:][:blank:]]/?}"
+              line="${line//"##["/"#\\#["}"
+              printf '%s\n' "$line"
+            done || true
+            echo "::endgroup::"
+          done
+
   test-build:
     # tests the wheel built by the build job, not the sources of the repository
     name: "Test built ${{ matrix.label }}"
