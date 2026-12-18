@@ -520,14 +520,10 @@ class Requester:
             for key, values in url_params.items()
             for value in values
         ]
-        # remove query from url
-        url = urllib.parse.urlunparse((scheme, netloc, url, params, "", fragment))
-
-        if len(parameter_list) == 0:
-            return url
-        else:
-            # we need deterministic URLs for stable test assertions
-            return f"{url}?{urllib.parse.urlencode(sorted(parameter_list))}"
+        # we need deterministic URLs for stable test assertions
+        query = urllib.parse.urlencode(sorted(parameter_list))
+        # rebuild the URL with the query before its fragment
+        return urllib.parse.urlunparse((scheme, netloc, url, params, query, fragment))
 
     def close(self) -> None:
         """
