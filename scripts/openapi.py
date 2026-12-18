@@ -4837,8 +4837,11 @@ class OpenApi:
         index_parser.add_argument("spec", help="Github API OpenAPI spec file", nargs="?")
         index_parser.add_argument("index_filename", help="Path of index file")
 
-        compare_verbs_parser = subparsers.add_parser(
-            "compare-verbs",
+        compare_parser = subparsers.add_parser("compare", description="Compare two indices")
+        compare_component_parsers = compare_parser.add_subparsers(dest="component", required=True)
+        compare_verbs_parser = compare_component_parsers.add_parser(
+            "verbs",
+            help="Compare verb findings",
             description="Compare the verb findings of two indices created with --check-verbs.",
         )
         compare_verbs_parser.add_argument(
@@ -4972,8 +4975,9 @@ class OpenApi:
                 self.args.check_verbs,
                 self.args.dry_run,
             )
-        elif self.args.subcommand == "compare-verbs":
-            changes = self.compare_verbs(self.args.base_index, self.args.head_index, self.args.fail_on_regression)
+        elif self.args.subcommand == "compare":
+            if self.args.component == "verbs":
+                changes = self.compare_verbs(self.args.base_index, self.args.head_index, self.args.fail_on_regression)
         elif self.args.subcommand == "suggest":
             if self.args.component == "paths":
                 changes = self.suggest_paths(

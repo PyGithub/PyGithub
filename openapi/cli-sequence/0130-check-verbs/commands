@@ -6,12 +6,12 @@ sed -i -e 's#:calls: `GET /repos/{owner}/{repo}/stargazers#:calls: `POST /repos/
 sed -i -e 's#:calls: `GET /users/{username}/repos#:calls: `PUT /users/{username}/repos#' github/NamedUser.py
 python scripts/openapi.py index --check-verbs github head.index
 # existing findings are no regression
-python scripts/openapi.py compare-verbs --fail-on-regression head.index head.index
+python scripts/openapi.py compare verbs --fail-on-regression head.index head.index
 # resolved findings are no regression
-python scripts/openapi.py compare-verbs --fail-on-regression head.index base.index
+python scripts/openapi.py compare verbs --fail-on-regression head.index base.index
 # new findings are a regression
-if python scripts/openapi.py compare-verbs --fail-on-regression base.index head.index; then false; fi
+if python scripts/openapi.py compare verbs --fail-on-regression base.index head.index; then false; fi
 # an index without verb findings must not pass
-if python scripts/openapi.py compare-verbs --fail-on-regression base.index openapi.index 2> error.log; then false; fi
+if python scripts/openapi.py compare verbs --fail-on-regression base.index openapi.index 2> error.log; then false; fi
 tail -n 1 error.log
 rm base.index head.index error.log

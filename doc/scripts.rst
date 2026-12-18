@@ -10,7 +10,7 @@ The main script to sync PyGithub classes with the Github OpenAPI spec.
 
 Run ``scripts/openapi.py --help`` or ``scripts/openapi.py COMMAND --help`` for help::
 
-    usage: openapi.py [-h] [--dry-run] [--exit-code] [--verbose] {fetch,index,compare-verbs,suggest,apply,create} ...
+    usage: openapi.py [-h] [--dry-run] [--exit-code] [--verbose] {fetch,index,compare,suggest,apply,create} ...
 
     Applies OpenAPI spec to PyGithub GithubObject classes
 

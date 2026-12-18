@@ -264,7 +264,7 @@ jobs:
           echo "::endgroup::"
 
           # only new findings fail this job
-          if ! python head/scripts/openapi.py compare-verbs --fail-on-regression openapi.base.index openapi.head.index
+          if ! python head/scripts/openapi.py compare verbs --fail-on-regression openapi.base.index openapi.head.index
           then
             echo ""
             echo "To fix this revisit the verbs in :calls: doc-string line of the respective method."
