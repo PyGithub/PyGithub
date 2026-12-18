@@ -273,6 +273,16 @@ class Requester(Framework.TestCase):
             gr.Requester.add_parameters_to_url("https://github.com/api", {"all": True, "participating": False}),
         )
 
+    def testAddParametersToUrlWithFragment(self):
+        self.assertEqual(
+            "https://github.com/api?page=2#section",
+            gr.Requester.add_parameters_to_url("https://github.com/api#section", {"page": 2}),
+        )
+        self.assertEqual(
+            "https://github.com/api?page=2&per_page=10#section",
+            gr.Requester.add_parameters_to_url("https://github.com/api?per_page=10#section", {"page": 2}),
+        )
+
     def testCloseGithub(self):
         mocked_connection = mock.MagicMock()
         mocked_custom_connection = mock.MagicMock()
