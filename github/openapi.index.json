@@ -18,7 +18,6 @@
     "Repository.detach_security_config": "DELETE",
     "Repository.get_dir_contents": "GET",
     "Repository.get_pulls_comments": "GET",
-    "Repository.get_ruleset": "GET",
     "Repository.report_security_vulnerability": "POST",
     "Repository.subscribe_to_hub": "POST",
     "Repository.unsubscribe_from_hub": "POST",
