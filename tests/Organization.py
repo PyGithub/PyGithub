@@ -546,6 +546,28 @@ class Organization(Framework.TestCase):
         self.assertEqual(secret.name, "secret name")
         self.assertEqual(secret.url, "/orgs/org/actions/secrets/secret%20name")
 
+    def testSecretSetRepos(self):
+        repos = [self.org.get_repo("TestPyGithub"), self.org.get_repo("FatherBeaver")]
+        secret = self.org.get_secret("secret-name")
+        self.assertTrue(secret.set_repos(repos))
+        self.assertTrue(secret.set_repos([]))
+        with self.assertRaises(AssertionError):
+            secret.set_repos(["TestPyGithub"])
+
+    def testSecretSetReposNotSelected(self):
+        repo = self.org.get_repo("TestPyGithub")
+        secret = self.org.get_secret("secret-name")
+        self.assertEqual(secret.visibility, "all")
+        self.assertFalse(secret.set_repos([repo]))
+        self.assertFalse(secret.add_repo(repo))
+        self.assertFalse(secret.remove_repo(repo))
+
+    def testLazySecretAddRemoveRepo(self):
+        repo = self.org.get_repo("TestPyGithub")
+        secret = self.g.withLazy(True).get_organization("BeaverSoftware").get_secret("secret-name")
+        self.assertTrue(secret.add_repo(repo))
+        self.assertTrue(secret.remove_repo(repo))
+
     def testGetSecrets(self):
         secrets = self.org.get_secrets()
         self.assertEqual(len(list(secrets)), 1)
