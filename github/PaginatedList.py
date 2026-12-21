@@ -172,8 +172,13 @@ class PaginatedListBase(Generic[T]):
     def _isBiggerThan(self, index: int) -> bool:
         return len(self.__elements) > index or self._couldGrow()
 
+    def _fetchAll(self) -> list[T]:
+        while self._couldGrow():
+            self._grow()
+        return self.__elements
+
     def __fetchToIndex(self, index: int) -> None:
-        while len(self.__elements) <= index and self._couldGrow():
+        while (index < 0 or len(self.__elements) <= index) and self._couldGrow():
             self._grow()
 
     def _grow(self) -> Page[T]:
@@ -195,11 +200,16 @@ class PaginatedListBase(Generic[T]):
             if theSlice.step == 0:
                 raise ValueError("slice step cannot be zero")
             self.__list = theList
+            self.__slice = theSlice
             self.__start = theSlice.start or 0
             self.__stop = theSlice.stop
             self.__step = theSlice.step or 1
 
         def __iter__(self) -> Iterator[T]:
+            if self.__start < 0 or self.__step < 0 or (self.__stop is not None and self.__stop < 0):
+                elements: list[Any] = self.__list._fetchAll()
+                yield from elements[self.__slice]
+                return
             index = self.__start
             while not self.__finished(index):
                 if self.__list._isBiggerThan(index):

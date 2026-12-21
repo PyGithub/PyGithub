@@ -451,6 +451,11 @@ PATCHES: dict[str, list[Patch]] = {
             replace=r"\1yield await \2.getitem(index)",
         ),
         Patch(
+            reason="_Slice cannot type self.__list, so the fetch-everything call for negative slices is not awaited",
+            match="elements: list[Any] = self.__list._fetchAll()\n",
+            replace="elements: list[Any] = await self.__list._fetchAll()\n",
+        ),
+        Patch(
             reason="__getitem__ stays sync (Python cannot await dunders) — drop the awaited fetch; "
             "async fetching moves to the injected getitem()",
             regex=True,
