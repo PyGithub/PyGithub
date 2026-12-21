@@ -109,10 +109,7 @@ class OrganizationSecret(Secret):
         assert isinstance(value, str), value
         assert isinstance(visibility, str), visibility
         assert is_optional_list(selected_repositories, github.Repository.Repository), selected_repositories
-        assert secret_type in [
-            "actions",
-            "dependabot",
-        ], "secret_type should be actions or dependabot"
+        assert secret_type in ["actions", "dependabot"], "secret_type should be actions or dependabot"
 
         public_key = self.get_public_key(secret_type=secret_type)
         encrypted_value = public_key.encrypt(value)
@@ -144,10 +141,7 @@ class OrganizationSecret(Secret):
         :param secret_type: string options actions or dependabot
         :rtype: :class:`github.PublicKey.PublicKey`
         """
-        assert secret_type in [
-            "actions",
-            "dependabot",
-        ], "secret_type should be actions or dependabot"
+        assert secret_type in ["actions", "dependabot"], "secret_type should be actions or dependabot"
         # self.url is .../orgs/{org}/{secret_type}/secrets/{secret_name}
         base_url = self.url.rsplit("/secrets/", 1)[0]
         headers, data = self._requester.requestJsonAndCheck("GET", f"{base_url}/secrets/public-key")
