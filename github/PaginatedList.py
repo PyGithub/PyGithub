@@ -130,8 +130,6 @@ class PaginatedListBase(Generic[T]):
     def __getitem__(self, index: int | slice) -> T | _Slice:
         assert isinstance(index, (int, slice))
         if isinstance(index, int):
-            if index < 0:
-                return self._fetchAll()[index]
             self.__fetchToIndex(index)
             return self.__elements[index]
         else:
@@ -180,7 +178,7 @@ class PaginatedListBase(Generic[T]):
         return self.__elements
 
     def __fetchToIndex(self, index: int) -> None:
-        while len(self.__elements) <= index and self._couldGrow():
+        while (index < 0 or len(self.__elements) <= index) and self._couldGrow():
             self._grow()
 
     def _grow(self) -> Page[T]:
@@ -209,7 +207,8 @@ class PaginatedListBase(Generic[T]):
 
         def __iter__(self) -> Iterator[T]:
             if self.__start < 0 or self.__step < 0 or (self.__stop is not None and self.__stop < 0):
-                yield from self.__list._fetchAll()[self.__slice]  # type: ignore
+                elements: list[Any] = self.__list._fetchAll()
+                yield from elements[self.__slice]
                 return
             index = self.__start
             while not self.__finished(index):
