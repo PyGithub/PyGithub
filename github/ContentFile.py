@@ -45,6 +45,7 @@
 from __future__ import annotations
 
 import base64
+import re
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -183,11 +184,12 @@ class ContentFile(CompletableGithubObject):
     @property
     def repository(self) -> Repository:
         if self._repository is NotSet:
-            # The repository was not set automatically, so it must be looked up by url.
-            repo_url = "/".join(self.url.split("/")[:6])  # pragma no cover (Should be covered)
+            # The repository was not set automatically, so it must be looked up by url:
+            # .../repos/{owner}/{repo}/contents/{path}
+            repo_url = re.sub(r"(/repos/[^/]+/[^/]+)/contents.*", r"\1", self.url)
             self._repository = _ValuedAttribute(
                 github.Repository.Repository(self._requester, self._headers, {"url": repo_url}, completed=False)
-            )  # pragma no cover (Should be covered)
+            )
         return self._repository.value
 
     @property
