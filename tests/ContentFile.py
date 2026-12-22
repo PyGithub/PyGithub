@@ -36,6 +36,10 @@
 
 from __future__ import annotations
 
+from unittest import mock
+
+import github
+
 from . import Framework
 
 
@@ -86,3 +90,14 @@ class ContentFile(Framework.TestCase):
         self.assertIsNone(self.file.license)
         self.assertEqual(repr(self.file), 'ContentFile(path="README.md")')
         self.assertEqual(self.file.url, "https://api.github.com/repos/PyGithub/PyGithub/contents/README.md?ref=main")
+
+    def testRepository(self):
+        for base_url in ["https://api.github.com", "https://github.example/api/v3"]:
+            with self.subTest(base_url=base_url):
+                requester = mock.Mock(github.Requester.Requester, base_url=base_url, is_not_lazy=False)
+                file = github.ContentFile.ContentFile(
+                    requester,
+                    headers={},
+                    attributes={"url": f"{base_url}/repos/owner/repo/contents/contents/README.md?ref=main"},
+                )
+                self.assertEqual(file.repository.url, f"{base_url}/repos/owner/repo")
