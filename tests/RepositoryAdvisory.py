@@ -26,6 +26,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from unittest import mock
 
 import github.RepositoryAdvisory
 
@@ -371,4 +372,27 @@ class RepositoryAdvisory(Framework.TestCase):
                 (("maven", None), None, [], None),
                 (("npm", "b-package"), "4.0.10", ["function-name-c"], "<=4.0.9"),
             ],
+        )
+
+    def testVulnerabilityObjects(self):
+        vulnerability = {
+            "package": {"ecosystem": "npm", "name": "b-package"},
+            "patched_versions": "1.0.1",
+            "vulnerable_functions": ["function-name"],
+            "vulnerable_version_range": "< 1.0.1",
+        }
+        requester = mock.Mock(github.Requester.Requester, base_url="https://test.ing/api/", is_not_lazy=False)
+        requester.requestJsonAndCheck.return_value = ({}, {})
+        advisory = github.RepositoryAdvisory.RepositoryAdvisory(
+            requester, headers={}, attributes={"url": "/advisory", "vulnerabilities": [vulnerability]}
+        )
+
+        # vulnerabilities of an existing advisory can be used as input, just like dicts
+        advisory.edit(vulnerabilities=advisory.vulnerabilities)
+        requester.requestJsonAndCheck.assert_called_with(
+            "PATCH", "/advisory", input={"vulnerabilities": [vulnerability]}
+        )
+        advisory.add_vulnerabilities(advisory.vulnerabilities)
+        requester.requestJsonAndCheck.assert_called_with(
+            "PATCH", "/advisory", input={"vulnerabilities": [vulnerability, vulnerability]}
         )
