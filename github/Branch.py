@@ -53,6 +53,7 @@
 
 from __future__ import annotations
 
+import urllib.parse
 from typing import TYPE_CHECKING, Any
 
 import github.BranchProtection
@@ -649,11 +650,13 @@ class Branch(NonCompletableGithubObject):
         :calls: `GET /repos/{owner}/{repo}/rules/branches/{branch} <https://docs.github.com/en/rest/repos/rules#get-rules-for-a-branch>`_
         :rtype: :class:`PaginatedList` of :class:`github.Rule.Rule`
         """
-        repo_url = "TBD"
-        return PaginatedList(
+        # not all endpoints that return branches provide a branch url, but they all provide the commit url
+        commit = self.commit
+        repo_url = self._parentUrl(self._parentUrl(commit.url))
+        return github.PaginatedList.PaginatedList(
             github.Rule.Rule,
             self._requester,
-            f"{repo_url}/rules/branches/{self._name.value}",
+            f"{repo_url}/rules/branches/{urllib.parse.quote(self.name)}",
             None,
         )
 

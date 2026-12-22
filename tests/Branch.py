@@ -343,3 +343,24 @@ class Branch(Framework.TestCase):
 
     def testAddRequiredSignatures(self):
         self.protected_branch.add_required_signatures()
+
+    def testGetRules(self):
+        repo = self.g.withLazy(True).get_repo("actions/checkout")
+        rules = list(repo.get_branch("main").get_rules())
+        self.assertListKeyEqual(
+            rules,
+            lambda r: r.type,
+            ["deletion", "copilot_code_review", "non_fast_forward", "pull_request"],
+        )
+        self.assertIsNone(rules[0].parameters)
+        self.assertEqual(rules[0].ruleset_id, 4713425)
+        self.assertEqual(rules[0].ruleset_source, "actions")
+        self.assertEqual(rules[0].ruleset_source_type, "Organization")
+        self.assertEqual(rules[3].parameters["required_approving_review_count"], 1)
+
+    def testGetRulesOfListedBranch(self):
+        # branches returned by get_branches() only have a name, a commit and the protected flag
+        branch = self.g.withLazy(True).get_repo("actions/checkout").get_branches()[1]
+        self.assertEqual(branch.name, "copilot/backport-2518-releases-v2")
+        self.assertIsNone(branch._links)
+        self.assertEqual(list(branch.get_rules()), [])
