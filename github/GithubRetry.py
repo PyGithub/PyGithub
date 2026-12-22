@@ -87,10 +87,10 @@ class GithubRetry(Retry):
         # 403 is too broad to be retried, but GitHub API signals rate limits via 403
         # we retry 403 and look into the response header via Retry.increment
         # to determine if we really retry that 403
-        status_forcelist = kwargs.get("status_forcelist")
-        kwargs["status_forcelist"] = (
-            set(range(500, 600)) if status_forcelist is None else set(status_forcelist)
-        ) | {403}
+        if "status_forcelist" not in kwargs:
+            kwargs["status_forcelist"] = set(range(500, 600)) | {403}
+        elif kwargs["status_forcelist"] is not None:
+            kwargs["status_forcelist"] = set(kwargs["status_forcelist"]) | {403}
         kwargs["allowed_methods"] = kwargs.get("allowed_methods", Retry.DEFAULT_ALLOWED_METHODS.union({"GET", "POST"}))
         super().__init__(**kwargs)
 
