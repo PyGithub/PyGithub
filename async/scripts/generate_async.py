@@ -6371,6 +6371,9 @@ def main():
     transformer = AsyncTransformer(analyzer)
     generated_count = 0
 
+    write_file(DST_PKG / "py.typed", "")
+    generated_count += 1
+
     # Generate __init__.py
     write_file(DST_PKG / "__init__.py", generate_async_init())
     generated_count += 1
