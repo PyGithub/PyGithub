@@ -77,3 +77,23 @@ class EnterpriseAdmin(Framework.TestCase):
         enterprise_users_list = list(enterprise_users)
         self.assertEqual(len(enterprise_users_list), 102)
         self.assertEqual(enterprise_users_list[42].github_com_login, "beaver-user043")
+
+    def testGetAuditLog(self):
+        self.per_page = 1
+        g = self.get_github(self.authMode, self.retry, self.pool_size)
+        enterprise = g.get_enterprise("beaver-group")
+
+        with self.replayData("EnterpriseAdmin.testGetAuditLog.txt"):
+            audit_log = enterprise.get_audit_log(
+                phrase="action:org.create",
+                include="all",
+                after="cursor-after",
+                before="cursor-before",
+                order="asc",
+            )
+            entries = list(audit_log)
+
+        self.assertEqual(len(entries), 2)
+        self.assertEqual(entries[0].raw_data["action"], "org.create")
+        self.assertEqual(entries[1].raw_data["action"], "team.create")
+        self.assertEqual(entries[1].raw_data["data"], {"custom_field": "preserved"})

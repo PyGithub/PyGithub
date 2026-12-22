@@ -44,12 +44,15 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
+import github.AuditLogEntry
 import github.EnterpriseConsumedLicenses
 import github.Requester
 from github.compat import deprecated
-from github.GithubObject import Attribute, NonCompletableGithubObject, NotSet, is_defined, is_undefined
+from github.GithubObject import Attribute, NonCompletableGithubObject, NotSet, Opt, is_defined, is_undefined
+from github.PaginatedList import PaginatedList
 
 if TYPE_CHECKING:
+    from github.AuditLogEntry import AuditLogEntry
     from github.EnterpriseConsumedLicenses import EnterpriseConsumedLicenses
     from github.Requester import Requester
 
@@ -147,6 +150,30 @@ class Enterprise(NonCompletableGithubObject):
         # licence_users_per_page asserted in EnterpriseConsumedLicenses(CompletableGithubObjectWithPaginatedProperty)
         return github.EnterpriseConsumedLicenses.EnterpriseConsumedLicenses(
             self._requester, url=self.url + "/consumed-licenses", per_page=licence_users_per_page
+        )
+
+    def get_audit_log(
+        self,
+        phrase: Opt[str] = NotSet,
+        include: Opt[str] = NotSet,
+        after: Opt[str] = NotSet,
+        before: Opt[str] = NotSet,
+        order: Opt[str] = NotSet,
+    ) -> PaginatedList[AuditLogEntry]:
+        """
+        :calls: `GET /enterprises/{enterprise}/audit-log <https://docs.github.com/en/enterprise-cloud@latest/rest/enterprise-admin/audit-log#get-the-audit-log-for-an-enterprise>`_
+        :param phrase: string Search phrase
+        :param include: string Event types to include: ``web``, ``git``, or ``all``
+        :param after: string Cursor to search after
+        :param before: string Cursor to search before
+        :param order: string Event order: ``asc`` or ``desc``
+        :rtype: :class:`PaginatedList` of :class:`github.AuditLogEntry.AuditLogEntry`
+        """
+        url_parameters = NotSet.remove_unset_items(
+            {"phrase": phrase, "include": include, "after": after, "before": before, "order": order}
+        )
+        return PaginatedList(
+            github.AuditLogEntry.AuditLogEntry, self._requester, f"{self.url}/audit-log", url_parameters
         )
 
     def _useAttributes(self, attributes: dict[str, Any]) -> None:
