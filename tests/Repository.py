@@ -1898,6 +1898,16 @@ class Repository(Framework.TestCase):
     def testRenameBranchString(self):
         self.assertTrue(self.repo.rename_branch("neat-new-feature", "terrible-idea"))
 
+    def testRenameBranchObjectQuotesName(self):
+        requester = mock.Mock(github.Requester.Requester, base_url="https://test.ing/api/", is_not_lazy=False)
+        requester.requestJson.return_value = (201, {}, None)
+        repo = github.Repository.Repository(requester, url="/repos/login/name")
+        branch = github.Branch.Branch(requester, headers={}, attributes={"name": "fix#12"})
+        self.assertTrue(repo.rename_branch(branch, "new-name"))
+        requester.requestJson.assert_called_once_with(
+            "POST", "/repos/login/name/branches/fix%2312/rename", input={"new_name": "new-name"}
+        )
+
     def testMergeWithoutMessage(self):
         commit = self.repo.merge("branchForBase", "branchForHead")
         self.assertEqual(commit.commit.message, "Merge branchForHead into branchForBase")
