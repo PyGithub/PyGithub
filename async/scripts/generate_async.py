@@ -6367,6 +6367,7 @@ def main():
     if DST_PKG.exists():
         shutil.rmtree(DST_PKG)
     DST_PKG.mkdir(parents=True)
+    shutil.copyfile(SRC_PKG / "py.typed", DST_PKG / "py.typed")
 
     transformer = AsyncTransformer(analyzer)
     generated_count = 0
