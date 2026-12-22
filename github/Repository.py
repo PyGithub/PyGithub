@@ -2360,7 +2360,7 @@ class Repository(CompletableGithubObject):
             branch = branch.name  # type: ignore
         else:
             assert isinstance(branch, str), branch
-            branch = urllib.parse.quote(branch)
+        branch = urllib.parse.quote(branch)
         parameters = {"new_name": new_name}
         status, _, _ = self._requester.requestJson("POST", f"{self.url}/branches/{branch}/rename", input=parameters)
         return status == 201
