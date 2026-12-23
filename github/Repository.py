@@ -4035,11 +4035,13 @@ class Repository(CompletableGithubObject):
             params,
         )
 
-    def mark_notifications_as_read(self, last_read_at: datetime = datetime.now(timezone.utc)) -> None:
+    def mark_notifications_as_read(self, last_read_at: datetime | None = None) -> None:
         """
         :calls: `PUT /repos/{owner}/{repo}/notifications <https://docs.github.com/en/rest/reference/activity#notifications>`_
-        :param last_read_at: datetime
+        :param last_read_at: datetime, defaults to the current time
         """
+        if last_read_at is None:
+            last_read_at = datetime.now(timezone.utc)
         assert isinstance(last_read_at, datetime)
         put_parameters = {"last_read_at": last_read_at.strftime("%Y-%m-%dT%H:%M:%SZ")}
 

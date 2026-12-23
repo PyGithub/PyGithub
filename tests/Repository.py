@@ -1722,6 +1722,20 @@ class Repository(Framework.TestCase):
         repo = self.g.get_user().get_repo("PyGithub")
         repo.mark_notifications_as_read(datetime(2018, 10, 18, 18, 19, 43, 0))
 
+    def testMarkNotificationsAsReadUntilNow(self):
+        class FrozenDatetime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2018, 10, 18, 18, 19, 43, tzinfo=tz)
+
+        # without last_read_at, the time of the call is sent, not the time when the module was imported
+        with (
+            self.replayData("Repository.testMarkNotificationsAsRead.txt"),
+            mock.patch("github.Repository.datetime", FrozenDatetime),
+        ):
+            repo = self.g.get_user().get_repo("PyGithub")
+            repo.mark_notifications_as_read()
+
     def testAssignees(self):
         lyloa = self.g.get_user("Lyloa")
         jacquev6 = self.g.get_user("jacquev6")
