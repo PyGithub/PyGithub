@@ -146,7 +146,11 @@ class OrganizationCustomProperty(NonCompletableGithubObject):
         if "allowed_values" in attributes:
             self._allowed_values = self._makeListOfStringsAttribute(attributes["allowed_values"])
         if "default_value" in attributes:
-            self._default_value = self._makeStringAttribute(attributes["default_value"])
+            # multi_select properties can have multiple default values
+            if isinstance(attributes["default_value"], list):
+                self._default_value = self._makeListOfStringsAttribute(attributes["default_value"])
+            else:
+                self._default_value = self._makeStringAttribute(attributes["default_value"])
         if "description" in attributes:
             self._description = self._makeStringAttribute(attributes["description"])
         if "property_name" in attributes:  # pragma no branch
