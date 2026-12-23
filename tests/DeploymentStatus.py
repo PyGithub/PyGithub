@@ -91,6 +91,9 @@ class DeploymentStatus(Framework.TestCase):
             'DeploymentStatus(url="https://api.github.com/repos/jacquev6/PyGithub/deployments/263877258/statuses/388454671", id=388454671)',
         )
 
+    def testDeploymentWithStringPayload(self):
+        self.assertEqual(self.deployment.payload, '{"test": true}')
+
     def testCreate(self):
         newStatus = self.deployment.create_status(
             "queued",
