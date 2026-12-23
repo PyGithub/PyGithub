@@ -1400,7 +1400,15 @@ class Requester:
                     )
                 if self._logger.isEnabledFor(logging.INFO):
                     self._logger.info(f"Following Github server redirection from {url} to {path}")
-                return self.__requestRaw(original_cnx, verb, path, requestHeaders, input, stream=stream)
+                return self.__requestRaw(
+                    original_cnx,
+                    verb,
+                    path,
+                    requestHeaders,
+                    input,
+                    stream=stream,
+                    follow_302_redirect=follow_302_redirect,
+                )
             if status == 302 and follow_302_redirect and "location" in responseHeaders:
                 location = responseHeaders["location"]
                 o = urllib.parse.urlparse(location)
