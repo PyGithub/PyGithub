@@ -122,6 +122,16 @@ class ContentFile(CompletableGithubObject):
 
     @property
     def decoded_content(self) -> bytes:
+        """
+        The decoded content of the file.
+
+        The contents API returns no content for files larger than 1 MB (``encoding`` is ``"none"``). In that case, each
+        access to this property fetches the content from ``git_url`` through the `git blobs API
+        <https://docs.github.com/en/rest/reference/git#blobs>`_.
+        """
+        if self.encoding == "none":
+            headers, data = self._requester.requestJsonAndCheck("GET", self.git_url)
+            return base64.b64decode(data["content"])
         assert self.encoding == "base64", f"unsupported encoding: {self.encoding}"
         return base64.b64decode(bytearray(self.content, "utf-8"))
 

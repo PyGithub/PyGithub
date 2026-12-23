@@ -86,3 +86,17 @@ class ContentFile(Framework.TestCase):
         self.assertIsNone(self.file.license)
         self.assertEqual(repr(self.file), 'ContentFile(path="README.md")')
         self.assertEqual(self.file.url, "https://api.github.com/repos/PyGithub/PyGithub/contents/README.md?ref=main")
+
+    def testDecodedContentOfLargeFile(self):
+        # the contents API returns no content for files larger than 1 MB
+        repo = self.g.withLazy(True).get_repo("github/rest-api-description")
+        file = repo.get_contents("descriptions/api.github.com/api.github.com.json")
+        self.assertEqual(file.encoding, "none")
+        self.assertEqual(file.content, "")
+        self.assertEqual(
+            file.decoded_content,
+            b'{\n  "openapi": "3.0.3",\n  "info": {\n    "version": "1.1.4",\n    "title": "GitHub v3 REST A',
+        )
+        # these still reflect the response of the contents API
+        self.assertEqual(file.encoding, "none")
+        self.assertEqual(file.content, "")

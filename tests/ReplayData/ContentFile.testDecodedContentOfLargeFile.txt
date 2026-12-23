@@ -1,0 +1,22 @@
+https
+GET
+api.github.com
+None
+/repos/github/rest-api-description/contents/descriptions/api.github.com/api.github.com.json
+{'Authorization': 'token private_token_removed', 'User-Agent': 'PyGithub/Python'}
+None
+200
+[('Content-Type', 'application/json; charset=utf-8')]
+{"name":"api.github.com.json","path":"descriptions/api.github.com/api.github.com.json","sha":"b6236f4abf9c9a858789b355753aa42cb022bae9","size":14695085,"url":"https://api.github.com/repos/github/rest-api-description/contents/descriptions/api.github.com/api.github.com.json?ref=main","html_url":"https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json","git_url":"https://api.github.com/repos/github/rest-api-description/git/blobs/b6236f4abf9c9a858789b355753aa42cb022bae9","download_url":"https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json","type":"file","content":"","encoding":"none","_links":{"self":"https://api.github.com/repos/github/rest-api-description/contents/descriptions/api.github.com/api.github.com.json?ref=main","git":"https://api.github.com/repos/github/rest-api-description/git/blobs/b6236f4abf9c9a858789b355753aa42cb022bae9","html":"https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json"}}
+
+https
+GET
+api.github.com
+None
+/repos/github/rest-api-description/git/blobs/b6236f4abf9c9a858789b355753aa42cb022bae9
+{'Authorization': 'token private_token_removed', 'User-Agent': 'PyGithub/Python'}
+None
+200
+[('Content-Type', 'application/json; charset=utf-8')]
+{"sha":"b6236f4abf9c9a858789b355753aa42cb022bae9","node_id":"MDQ6QmxvYjI3NDE5MDA3MzpiNjIzNmY0YWJmOWM5YTg1ODc4OWIzNTU3NTNhYTQyY2IwMjJiYWU5","size":14695085,"url":"https://api.github.com/repos/github/rest-api-description/git/blobs/b6236f4abf9c9a858789b355753aa42cb022bae9","content":"ewogICJvcGVuYXBpIjogIjMuMC4zIiwKICAiaW5mbyI6IHsKICAgICJ2ZXJz\naW9uIjogIjEuMS40IiwKICAgICJ0aXRsZSI6ICJHaXRIdWIgdjMgUkVTVCBB\n","encoding":"base64"}
+
