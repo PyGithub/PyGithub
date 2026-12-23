@@ -86,7 +86,7 @@ class Deployment(CompletableGithubObject):
         self._id: Attribute[int] = NotSet
         self._node_id: Attribute[str] = NotSet
         self._original_environment: Attribute[str] = NotSet
-        self._payload: Attribute[dict[str, Any]] = NotSet
+        self._payload: Attribute[dict[str, Any] | str] = NotSet
         self._performed_via_github_app: Attribute[GithubApp] = NotSet
         self._production_environment: Attribute[bool] = NotSet
         self._ref: Attribute[str] = NotSet
@@ -137,7 +137,7 @@ class Deployment(CompletableGithubObject):
         return self._original_environment.value
 
     @property
-    def payload(self) -> dict[str, Any]:
+    def payload(self) -> dict[str, Any] | str:
         self._completeIfNotSet(self._payload)
         return self._payload.value
 
@@ -288,7 +288,11 @@ class Deployment(CompletableGithubObject):
         if "original_environment" in attributes:  # pragma no branch
             self._original_environment = self._makeStringAttribute(attributes["original_environment"])
         if "payload" in attributes:  # pragma no branch
-            self._payload = self._makeDictAttribute(attributes["payload"])
+            # the payload is a string if the deployment has been created with a string payload
+            if isinstance(attributes["payload"], str):
+                self._payload = self._makeStringAttribute(attributes["payload"])
+            else:
+                self._payload = self._makeDictAttribute(attributes["payload"])
         if "performed_via_github_app" in attributes:  # pragma no branch
             self._performed_via_github_app = self._makeClassAttribute(
                 github.GithubApp.GithubApp, attributes["performed_via_github_app"]
