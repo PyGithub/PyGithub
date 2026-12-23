@@ -78,7 +78,7 @@ from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 import github
-from github.OrganizationCustomProperty import CustomProperty
+from github.OrganizationCustomProperty import CustomProperty, OrganizationCustomProperty
 
 from . import Framework
 
@@ -847,6 +847,19 @@ class Organization(Framework.TestCase):
         self.assertEqual(custom_property.require_explicit_values, True)
         self.assertEqual(custom_property.url, "https://api.github.com/orgs/BeaverSoftware/properties/schema/property_1")
         self.assertEqual(custom_property.values_editable_by, "org_actors")
+
+    def testCustomPropertyWithMultipleDefaultValues(self):
+        custom_property = self.g.create_from_raw_data(
+            OrganizationCustomProperty,
+            {
+                "property_name": "property_3",
+                "value_type": "multi_select",
+                "default_value": ["foo", "bar"],
+                "allowed_values": ["foo", "bar", "baz"],
+            },
+        )
+        self.assertEqual(custom_property.default_value, ["foo", "bar"])
+        self.assertEqual(custom_property.allowed_values, ["foo", "bar", "baz"])
 
     def testCreateCustomPropertyValues(self):
         self.org.create_custom_property_values(["TestPyGithub"], {"property_1": "bar"})
