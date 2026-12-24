@@ -552,3 +552,10 @@ class OrganizationInvitation(Framework.TestCase):
         self.assertTrue(self.org.cancel_invitation(invitation))
         # copy replay data of self.org.cancel_invitation(invitation) call, fix HTTP path
         self.assertTrue(invitation.cancel())
+
+    def testCancelRejectsPlainNamedUser(self):
+        # A plain NamedUser carries a user ID, not an invitation ID, so
+        # cancel_invitation must reject it instead of calling the API
+        # with the wrong ID.
+        with self.assertRaises(AssertionError):
+            self.org.cancel_invitation(self.invitation.inviter)
