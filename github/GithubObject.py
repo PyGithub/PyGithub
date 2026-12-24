@@ -374,8 +374,8 @@ class GithubObject(ABC):
             return _BadAttribute(value, type)  # type: ignore
 
     @staticmethod
-    def __makeSimpleListAttribute(value: list, type: type[T]) -> Attribute[T]:
-        if isinstance(value, list) and all(isinstance(element, type) for element in value):
+    def __makeSimpleListAttribute(value: list | None, type: type[T]) -> Attribute[T]:
+        if value is None or isinstance(value, list) and all(isinstance(element, type) for element in value):
             return _ValuedAttribute(value)  # type: ignore
         else:
             return _BadAttribute(value, [type])  # type: ignore
@@ -520,7 +520,9 @@ class GithubObject(ABC):
         return GithubObject.__makeSimpleListAttribute(value, list)
 
     def _makeListOfClassesAttribute(self, klass: type[T_gh], value: Any) -> Attribute[list[T_gh]]:
-        if isinstance(value, list) and all(isinstance(element, dict) for element in value):
+        if value is None:
+            return _ValuedAttribute(None)  # type: ignore
+        elif isinstance(value, list) and all(isinstance(element, dict) for element in value):
             return _ValuedAttribute([klass(self._requester, self._headers, element) for element in value])
         else:
             return _BadAttribute(value, [dict])
@@ -542,7 +544,9 @@ class GithubObject(ABC):
         assert fallback_type in class_and_name_index
         fallback_class = class_and_name_index.get(fallback_type)
         assert fallback_class is not None
-        if isinstance(value, list) and all(isinstance(element, dict) for element in value):
+        if value is None:
+            return _ValuedAttribute(None)  # type: ignore
+        elif isinstance(value, list) and all(isinstance(element, dict) for element in value):
             return _ValuedAttribute(
                 [
                     klass(self._requester, self._headers, element)
