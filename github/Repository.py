@@ -3848,8 +3848,8 @@ class Repository(CompletableGithubObject):
 
     def get_workflow_runs(
         self,
-        actor: Opt[NamedUser] = NotSet,
-        branch: Opt[Branch] = NotSet,
+        actor: Opt[NamedUser | str] = NotSet,
+        branch: Opt[Branch | str] = NotSet,
         event: Opt[str] = NotSet,
         status: Opt[str] = NotSet,
         exclude_pull_requests: Opt[bool] = NotSet,

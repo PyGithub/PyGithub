@@ -35,19 +35,21 @@
 #                                                                              #
 ################################################################################
 
+from github.Repository import Repository
+
 from . import Framework
 
 
 class PullRequest1682(Framework.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
-        self.repo = self.g.get_repo("ReDASers/Phishing-Detection")
+        self.repo: Repository = self.g.get_repo("ReDASers/Phishing-Detection")
 
-    def test_no_parameters(self):
+    def test_no_parameters(self) -> None:
         runs = self.repo.get_workflow_runs()
         self.assertEqual(313400760, runs[0].id)
 
-    def test_object_parameters(self):
+    def test_object_parameters(self) -> None:
         branch = self.repo.get_branch("adversary")
         runs = self.repo.get_workflow_runs(branch=branch)
         self.assertEqual(204764033, runs[0].id)
@@ -57,7 +59,7 @@ class PullRequest1682(Framework.TestCase):
         runs = self.repo.get_workflow_runs(actor=user)
         self.assertEqual(28372848, runs[0].id)
 
-    def test_string_parameters(self):
+    def test_string_parameters(self) -> None:
         runs = self.repo.get_workflow_runs(actor="xzhou29")
         self.assertEqual(226142695, runs[0].id)
 
