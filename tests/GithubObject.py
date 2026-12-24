@@ -238,6 +238,19 @@ class GithubObject(unittest.TestCase):
         self.assertEqual(str(org.value), 'Organization(login="login")')
         self.assertEqual(str(unknown.value), 'NamedUser(login="login")')
 
+    def testMakeListAttributesFromNull(self):
+        obj = TestingClass(mock.Mock(is_not_lazy=False), {}, {})
+        for actual in [
+            obj._makeListOfStringsAttribute(None),
+            obj._makeListOfIntsAttribute(None),
+            obj._makeListOfDictsAttribute(None),
+            obj._makeListOfListOfStringsAttribute(None),
+            obj._makeListOfClassesAttribute(ghusr.NamedUser, None),
+            obj._makeListOfUnionClassesAttributeFromTypeKey("type", "User", None, (ghusr.NamedUser, "User")),
+        ]:
+            self.assertEqual(gho._ValuedAttribute, type(actual))
+            self.assertIsNone(actual.value)
+
     def testMakeDatetimeAttribute(self):
         for value, expected in [
             (None, None),
