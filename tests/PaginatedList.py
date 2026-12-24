@@ -120,6 +120,16 @@ class PaginatedList(Framework.TestCase):
                 return
             self.fail("empty iterator")
 
+    def testReversedIterationWithCursorPagination(self):
+        # replay data forged, the link header has no last page
+        alerts = self.g.withLazy(True).get_repo("EnricoMi/test").get_dependabot_alerts()
+        self.assertListKeyEqual(alerts, lambda a: a.number, [5, 4, 3, 2, 1])
+        self.assertListKeyEqual(reversed(alerts), lambda a: a.number, [1, 2, 3, 4, 5])
+
+    def testReversedIterationWithSince(self):
+        # replay data forged, only the first page is fetched as the list contains all users of GitHub
+        self.assertListKeyEqual(reversed(self.g.get_users()), lambda u: u.login, ["two", "one"])
+
     def testGettingTheReversedListDoesNotModifyTheOriginalList(self):
         self.assertEqual(self.list[0].id, 18345408)
         self.assertEqual(self.list[30].id, 17916118)

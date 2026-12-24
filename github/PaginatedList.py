@@ -236,6 +236,8 @@ class PaginatedList(PaginatedListBase[T]):
         for repo in reversed(user.get_repos()):
             print(repo.name)
 
+    Some lists do not provide their last page (cursor-based pagination), reversing them fetches all pages first.
+
     And if you really need it, you can explicitly access a specific page::
 
         repos = user.get_repos()
@@ -434,11 +436,23 @@ class PaginatedList(PaginatedListBase[T]):
         r.__reverse()
         return r
 
+    @staticmethod
+    def __hasCursor(url: str) -> bool:
+        return not {"after", "cursor"}.isdisjoint(Requester.get_parameters_of_url(url))
+
     def __reverse(self) -> None:
+        if self.is_rest and self.__lastUrl is None:
+            self.__lastUrl = self._getLastPageUrl()
+            if self.__lastUrl is None:
+                # cursor-based pagination does not link to the last page, so all pages have to be fetched first
+                # this excludes lists that use `since`, they contain all the users or repositories of GitHub
+                while self.__nextUrl is not None and (
+                    self.__nextUrl == self.__firstUrl or self.__hasCursor(self.__nextUrl)
+                ):
+                    self._grow()
+                self.__nextUrl = None
         self._reversed = True
         if self.is_rest:
-            if self.__lastUrl is None:
-                self.__lastUrl = self._getLastPageUrl()
             if self.__lastUrl:
                 if self.__lastUrl != self.__firstUrl:
                     super()._clear()
