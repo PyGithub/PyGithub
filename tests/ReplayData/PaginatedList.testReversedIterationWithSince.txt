@@ -1,0 +1,22 @@
+https
+GET
+api.github.com
+None
+/users
+{'Authorization': 'token private_token_removed', 'User-Agent': 'PyGithub/Python'}
+None
+200
+[('Content-Type', 'application/json; charset=utf-8'), ('Link', '<https://api.github.com/users?since=2>; rel="next", <https://api.github.com/users{?since}>; rel="first"')]
+[{"login":"one","id":1},{"login":"two","id":2}]
+
+https
+GET
+api.github.com
+None
+/users
+{'Authorization': 'token private_token_removed', 'User-Agent': 'PyGithub/Python'}
+None
+200
+[('Content-Type', 'application/json; charset=utf-8'), ('Link', '<https://api.github.com/users?since=2>; rel="next", <https://api.github.com/users{?since}>; rel="first"')]
+[{"login":"one","id":1},{"login":"two","id":2}]
+
