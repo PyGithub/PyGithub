@@ -983,6 +983,29 @@ class Repository(Framework.TestCase):
             ],
         )
 
+    def testGetCommitRef(self):
+        # positional and keyword ref, including a branch name (any ref is accepted)
+        repo = self.g.withLazy(True).get_repo("lazy/repo")
+        self.assertEqual(repo.get_commit("main").url, "/repos/lazy/repo/commits/main")
+        self.assertEqual(repo.get_commit(ref="main").url, "/repos/lazy/repo/commits/main")
+
+    def testGetCommitShaDeprecated(self):
+        repo = self.g.withLazy(True).get_repo("lazy/repo")
+        with self.assertWarns(DeprecationWarning) as warning:
+            commit = repo.get_commit(sha="main")
+        self.assertEqual(str(warning.warning), "Argument sha is deprecated, please use ref instead")
+        # stacklevel=2: the warning points at the caller, not at Repository.py
+        self.assertEqual(warning.filename, __file__)
+        self.assertEqual(commit.url, "/repos/lazy/repo/commits/main")
+
+    def testGetCommitRefAndSha(self):
+        with self.assertRaises(TypeError):
+            self.repo.get_commit("main", sha="main")
+
+    def testGetCommitNoArgument(self):
+        with self.assertRaises(TypeError):
+            self.repo.get_commit()
+
     def testGetCommits(self):
         self.assertListKeyBegin(
             self.repo.get_commits(),
