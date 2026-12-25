@@ -176,6 +176,7 @@ from __future__ import annotations
 
 import collections
 import urllib.parse
+import warnings
 from base64 import b64encode
 from collections.abc import Iterable
 from datetime import date, datetime, timezone
@@ -2423,18 +2424,30 @@ class Repository(CompletableGithubObject):
             None,
         )
 
-    # v3: sha should be renamed to ref, which breaks user code like get_commit(sha=...)
-    def get_commit(self, sha: str, *, commit_files_per_page: int | None = None) -> Commit:
+    def get_commit(
+        self, ref: str | None = None, *, sha: str | None = None, commit_files_per_page: int | None = None
+    ) -> Commit:
         """
         :calls: `GET /repos/{owner}/{repo}/commits/{ref} <https://docs.github.com/en/rest/commits/commits#get-a-commit>`_
-        :param sha: string, the commit SHA, but also a branch name or a tag name, as the API accepts any ref here
+        :param ref: string, a commit SHA, branch name, or tag name, as the API accepts any ref here
+        :param sha: string, deprecated, use ``ref`` instead
         :param commit_files_per_page: int Number of files retrieved with the commit. Iterating over the files property will fetch pages of this size. Default is 300. Maximum is 300. At most 3000 files can be retrieved.
         :rtype: :class:`github.Commit.Commit`
         """
-        assert isinstance(sha, str), sha
+        if sha is not None:
+            if ref is not None:
+                raise TypeError("get_commit() got both 'ref' and the deprecated 'sha' argument, pass only 'ref'")
+            warnings.warn(
+                "Argument sha is deprecated, please use ref instead",
+                category=DeprecationWarning,
+            )
+            ref = sha
+        if ref is None:
+            raise TypeError("get_commit() missing required argument: 'ref'")
+        assert isinstance(ref, str), ref
         # commit_files_per_page asserted in Commit(CompletableGithubObjectWithPaginatedProperty)
-        sha = urllib.parse.quote(sha, safe="")
-        url = f"{self.url}/commits/{sha}"
+        ref = urllib.parse.quote(ref, safe="")
+        url = f"{self.url}/commits/{ref}"
         return github.Commit.Commit(self._requester, url=url, per_page=commit_files_per_page)
 
     def get_commits(
