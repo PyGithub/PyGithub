@@ -1,0 +1,54 @@
+https
+GET
+api.github.com
+None
+/orgs/BeaverSoftware/team-sync/groups?q=Eng
+{'Authorization': 'token private_token_removed', 'User-Agent': 'PyGithub/Python'}
+None
+200
+[('Content-Type', 'application/json'), ('Link', '<https://api.github.com/orgs/BeaverSoftware/team-sync/groups?q=Eng&page=opaque-token>; rel="next"')]
+{"groups":[{"group_id":"001","group_name":"Engineering","group_description":"Software engineers","status":"unsynced","synced_at":null}]}
+
+https
+GET
+api.github.com
+None
+/orgs/BeaverSoftware/team-sync/groups?q=Eng&page=opaque-token
+{'Authorization': 'token private_token_removed', 'User-Agent': 'PyGithub/Python'}
+None
+200
+[('Content-Type', 'application/json')]
+{"groups":[{"group_id":"002","group_name":"Engineering leads","group_description":"Team leads"}]}
+
+https
+GET
+api.github.com
+None
+/orgs/BeaverSoftware/teams/team-slug/team-sync/group-mappings
+{'Authorization': 'token private_token_removed', 'User-Agent': 'PyGithub/Python'}
+None
+200
+[('Content-Type', 'application/json')]
+{"groups":[{"group_id":"001","group_name":"Engineering","group_description":"Software engineers","status":"unsynced","synced_at":null}]}
+
+https
+PATCH
+api.github.com
+None
+/orgs/BeaverSoftware/teams/team-slug/team-sync/group-mappings
+{'Authorization': 'token private_token_removed', 'User-Agent': 'PyGithub/Python', 'Content-Type': 'application/json'}
+{"groups": [{"group_id": "001", "group_name": "Engineering", "group_description": "Software engineers"}, {"group_id": "002", "group_name": "Engineering leads", "group_description": "Team leads"}]}
+200
+[('Content-Type', 'application/json')]
+{"groups":[{"group_id":"001","group_name":"Engineering","group_description":"Software engineers","status":"unsynced","synced_at":null},{"group_id":"002","group_name":"Engineering leads","group_description":"Team leads"}]}
+
+https
+PATCH
+api.github.com
+None
+/orgs/BeaverSoftware/teams/team-slug/team-sync/group-mappings
+{'Authorization': 'token private_token_removed', 'User-Agent': 'PyGithub/Python', 'Content-Type': 'application/json'}
+{"groups": []}
+200
+[('Content-Type', 'application/json')]
+{"groups":[]}

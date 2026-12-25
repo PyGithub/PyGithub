@@ -103,6 +103,7 @@ import github.DefaultCodeSecurityConfig
 import github.Event
 import github.GithubObject
 import github.HookDelivery
+import github.IdentityProviderGroup
 import github.Label
 import github.NamedUser
 import github.OrganizationCodeScanAlert
@@ -141,6 +142,7 @@ if TYPE_CHECKING:
     from github.Event import Event
     from github.Hook import Hook
     from github.HookDelivery import HookDelivery, HookDeliverySummary
+    from github.IdentityProviderGroup import IdentityProviderGroup
     from github.Installation import Installation
     from github.Issue import Issue
     from github.Label import Label
@@ -1405,6 +1407,22 @@ class Organization(CompletableGithubObject):
         slug = urllib.parse.quote(slug, safe="")
         url = f"{self.url}/teams/{slug}"
         return github.Team.Team(self._requester, url=url)
+
+    def get_idp_groups(self, q: Opt[str] = NotSet) -> PaginatedList[IdentityProviderGroup]:
+        """
+        List identity provider groups available for team synchronization, optionally filtered by name prefix.
+        Requires team synchronization to be enabled; not available for Enterprise Managed Users.
+
+        :calls: `GET /orgs/{org}/team-sync/groups <https://docs.github.com/en/rest/teams/team-sync#list-idp-groups-for-an-organization>`_
+        """
+        assert is_optional(q, str), q
+        return PaginatedList(
+            github.IdentityProviderGroup.IdentityProviderGroup,
+            self._requester,
+            f"{self.url}/team-sync/groups",
+            NotSet.remove_unset_items({"q": q}),
+            list_item="groups",
+        )
 
     def get_teams(self) -> PaginatedList[Team]:
         """
