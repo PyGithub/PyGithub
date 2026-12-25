@@ -60,6 +60,24 @@ Get list of code scanning alerts
         Sensitive data (password) is used in a hashing algorithm (SHA1) that is insecure⤶
         for password hashing, since it is not a computationally expensive hash function.
 
+List failed jobs in a workflow run
+----------------------------------
+
+Use the numeric run ID from the Actions run URL (``/actions/runs/<run_id>``), not
+the workflow's run number. Replace the repository and run ID below with your own.
+
+.. code-block:: python
+
+    >>> repo = g.get_repo("OWNER/REPO")
+    >>> run = repo.get_workflow_run(123456789)
+    >>> for job in run.jobs():
+    ...     if job.conclusion == "failure":
+    ...         print(job.name, job.runner_name or "(runner unknown)", job.html_url)
+
+By default, GitHub lists jobs from the latest execution. To include previous attempts,
+use ``run.jobs(_filter="all")``. See `List jobs for a workflow run
+<https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run>`_.
+
 Read an annotated tag's message
 -------------------------------
 
