@@ -1869,6 +1869,14 @@ class Repository(Framework.TestCase):
             branch="master",
         )
 
+    def testGetSbomDownloadLink(self):
+        with mock.patch("github.Requester.Consts.PROCESSING_202_WAIT_TIME", 0):
+            self.assertEqual(self.repo.get_sbom_download_link(), "https://storage.example/report.spdx.json")
+
+    def testGetSbomDownloadLinkRejectsExternalReportUrl(self):
+        with self.assertRaisesRegex(ValueError, "configured GitHub API"):
+            self.repo.get_sbom_download_link()
+
     def testGetArchiveLink(self):
         self.assertEqual(
             self.repo.get_archive_link("tarball"),

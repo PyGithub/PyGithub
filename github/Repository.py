@@ -2326,6 +2326,22 @@ class Repository(CompletableGithubObject):
         headers, data = self._requester.requestJsonAndCheck("GET", url)
         return headers["location"]
 
+    def get_sbom_download_link(self) -> str:
+        """
+        :calls: `GET /repos/{owner}/{repo}/dependency-graph/sbom/generate-report <https://docs.github.com/en/rest/dependency-graph/sboms#request-generation-of-a-software-bill-of-materials-sbom-for-a-repository>`_
+        :rtype: string
+
+        Request an SPDX JSON software bill of materials and wait for its temporary download link.
+        The `fetch endpoint <https://docs.github.com/en/rest/dependency-graph/sboms#fetch-a-software-bill-of-materials-sbom-for-a-repository>`_
+        returns this link once the report is ready. Download it without sending your GitHub credentials.
+        """
+        _, data = self._requester.requestJsonAndCheck("GET", f"{self.url}/dependency-graph/sbom/generate-report")
+        report_url = data["sbom_url"]
+        if not report_url.startswith(self._requester.base_url.rstrip("/") + "/"):
+            raise ValueError("Expected an SBOM report URL on the configured GitHub API")
+        headers, _ = self._requester.requestJsonAndCheck("GET", report_url)
+        return headers["location"]
+
     def get_assignees(self) -> PaginatedList[NamedUser]:
         """
         :calls: `GET /repos/{owner}/{repo}/assignees <https://docs.github.com/en/rest/reference/issues#assignees>`_

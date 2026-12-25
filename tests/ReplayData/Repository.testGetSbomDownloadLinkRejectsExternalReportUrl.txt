@@ -1,0 +1,10 @@
+https
+GET
+api.github.com
+None
+/repos/PyGithub/PyGithub/dependency-graph/sbom/generate-report
+{'Authorization': 'token private_token_removed', 'User-Agent': 'PyGithub/Python'}
+None
+201
+[('Content-Type', 'application/json')]
+{"sbom_url":"https://storage.example/report"}
