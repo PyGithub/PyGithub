@@ -30,9 +30,8 @@ class IdentityProviderGroup(NonCompletableGithubObject):
     """
     An identity provider group available for team synchronization.
 
-    The OpenAPI schema can be found at
-
-    - /components/schemas/group-mapping/properties/groups/items
+    The reference can be found here
+    https://docs.github.com/en/enterprise-cloud@latest/rest/teams/team-sync
 
     """
 
