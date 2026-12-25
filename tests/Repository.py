@@ -994,6 +994,8 @@ class Repository(Framework.TestCase):
         with self.assertWarns(DeprecationWarning) as warning:
             commit = repo.get_commit(sha="main")
         self.assertEqual(str(warning.warning), "Argument sha is deprecated, please use ref instead")
+        # stacklevel=2: the warning points at the caller, not at Repository.py
+        self.assertEqual(warning.filename, __file__)
         self.assertEqual(commit.url, "/repos/lazy/repo/commits/main")
 
     def testGetCommitRefAndSha(self):

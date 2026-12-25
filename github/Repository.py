@@ -2440,6 +2440,7 @@ class Repository(CompletableGithubObject):
             warnings.warn(
                 "Argument sha is deprecated, please use ref instead",
                 category=DeprecationWarning,
+                stacklevel=2,
             )
             ref = sha
         if ref is None:
