@@ -225,5 +225,19 @@ class Team(Framework.TestCase):
         self.assertEqual(self.team.name, parent.name)
         self.assertEqual(self.team.id, parent.id)
 
+    def testIdpGroups(self):
+        # Synthetic Enterprise Cloud fixture: never replace real team mappings in record mode.
+        with self.noRecord():
+            available = list(self.org.get_idp_groups(q="Eng"))
+            self.assertEqual([group.group_id for group in available], ["001", "002"])
+            self.assertEqual(available[0].group_name, "Engineering")
+            self.assertEqual(available[0].group_description, "Software engineers")
+            self.assertEqual(available[0].status, "unsynced")
+            self.assertIsNone(available[0].synced_at)
+
+            self.assertEqual([group.group_id for group in self.team.get_idp_groups()], ["001"])
+            self.assertEqual([group.group_id for group in self.team.set_idp_groups(available)], ["001", "002"])
+            self.assertEqual(self.team.set_idp_groups([]), [])
+
     def testDelete(self):
         self.team.delete()

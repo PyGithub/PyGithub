@@ -70,6 +70,7 @@ import urllib.parse
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
+import github.IdentityProviderGroup
 import github.NamedUser
 import github.Organization
 import github.PaginatedList
@@ -79,9 +80,10 @@ import github.TeamDiscussion
 from github import Consts
 from github.compat import deprecated
 from github.GithubException import UnknownObjectException
-from github.GithubObject import Attribute, CompletableGithubObject, NotSet, Opt, method_returns
+from github.GithubObject import Attribute, CompletableGithubObject, NotSet, Opt, is_list, method_returns
 
 if TYPE_CHECKING:
+    from github.IdentityProviderGroup import IdentityProviderGroup
     from github.Membership import Membership
     from github.NamedUser import NamedUser, OrganizationInvitation
     from github.Organization import Organization
@@ -437,6 +439,41 @@ class Team(CompletableGithubObject):
             f"{self.url}/teams",
             None,
         )
+
+    def get_idp_groups(self) -> list[IdentityProviderGroup]:
+        """
+        List the identity provider groups connected to this team.
+
+        :calls: `GET /orgs/{org}/teams/{team_slug}/team-sync/group-mappings <https://docs.github.com/en/rest/teams/team-sync#list-idp-groups-for-a-team>`_
+        """
+        headers, data = self._requester.requestJsonAndCheck(
+            "GET", f"{self.organization.url}/teams/{self.slug}/team-sync/group-mappings"
+        )
+        return [
+            github.IdentityProviderGroup.IdentityProviderGroup(self._requester, headers, group)
+            for group in data["groups"]
+        ]
+
+    def set_idp_groups(self, groups: list[IdentityProviderGroup]) -> list[IdentityProviderGroup]:
+        """
+        Replace the team's connected identity provider groups. Include every group to keep;
+        passing an empty list removes all connections. Groups can be obtained from
+        :meth:`github.Organization.Organization.get_idp_groups`.
+
+        :calls: `PATCH /orgs/{org}/teams/{team_slug}/team-sync/group-mappings <https://docs.github.com/en/rest/teams/team-sync#create-or-update-idp-group-connections>`_
+        """
+        assert is_list(groups, github.IdentityProviderGroup.IdentityProviderGroup), groups
+        payload = [
+            {"group_id": group.group_id, "group_name": group.group_name, "group_description": group.group_description}
+            for group in groups
+        ]
+        headers, data = self._requester.requestJsonAndCheck(
+            "PATCH", f"{self.organization.url}/teams/{self.slug}/team-sync/group-mappings", input={"groups": payload}
+        )
+        return [
+            github.IdentityProviderGroup.IdentityProviderGroup(self._requester, headers, group)
+            for group in data["groups"]
+        ]
 
     def get_discussions(self) -> PaginatedList[TeamDiscussion]:
         """
