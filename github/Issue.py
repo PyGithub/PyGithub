@@ -73,6 +73,7 @@ import github.IssueComment
 import github.IssueDependenciesSummary
 import github.IssueEvent
 import github.IssuePullRequest
+import github.IssueStatus
 import github.IssueType
 import github.Label
 import github.Milestone
@@ -103,6 +104,7 @@ if TYPE_CHECKING:
     from github.IssueDependenciesSummary import IssueDependenciesSummary
     from github.IssueEvent import IssueEvent
     from github.IssuePullRequest import IssuePullRequest
+    from github.IssueStatus import IssueStatus
     from github.IssueType import IssueType
     from github.Label import Label
     from github.Milestone import Milestone
@@ -160,6 +162,7 @@ class Issue(CompletableGithubObject):
         self._repository_url: Attribute[str] = NotSet
         self._state: Attribute[str] = NotSet
         self._state_reason: Attribute[str | None] = NotSet
+        self._status: Attribute[IssueStatus | None] = NotSet
         self._sub_issues_summary: Attribute[SubIssueSummary] = NotSet
         self._text_matches: Attribute[dict[str, Any]] = NotSet
         self._timeline_url: Attribute[str] = NotSet
@@ -337,6 +340,12 @@ class Issue(CompletableGithubObject):
     def state_reason(self) -> str | None:
         self._completeIfNotSet(self._state_reason)
         return self._state_reason.value
+
+    @property
+    def status(self) -> IssueStatus | None:
+        """The issue planning status, if available (public preview)."""
+        self._completeIfNotSet(self._status)
+        return self._status.value
 
     @property
     def sub_issues_summary(self) -> SubIssueSummary:
@@ -866,6 +875,8 @@ class Issue(CompletableGithubObject):
             self._state = self._makeStringAttribute(attributes["state"])
         if "state_reason" in attributes:  # pragma no branch
             self._state_reason = self._makeStringAttribute(attributes["state_reason"])
+        if "status" in attributes:
+            self._status = self._makeClassAttribute(github.IssueStatus.IssueStatus, attributes["status"])
         if "sub_issues_summary" in attributes:  # pragma no branch
             self._sub_issues_summary = self._makeClassAttribute(
                 github.SubIssueSummary.SubIssueSummary, attributes["sub_issues_summary"]
