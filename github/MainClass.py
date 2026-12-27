@@ -1062,6 +1062,8 @@ class Github:
         :rtype: dictionary of type => url for emoji`
         """
         headers, attributes = self.__requester.requestJsonAndCheck("GET", "/emojis")
+        # the requester adds the url to the response, but this is not an emoji
+        attributes.pop("url", None)
         return attributes
 
     def create_from_raw_data(

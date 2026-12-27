@@ -253,6 +253,7 @@ class Github(Framework.TestCase):
         emojis = self.g.get_emojis()
         first = emojis.get("+1")
         self.assertEqual(first, "https://github.global.ssl.fastly.net/images/icons/emoji/+1.png?v5")
+        self.assertNotIn("url", emojis)
 
     def testGetHook(self):
         hook = self.g.get_hook("activecollab")

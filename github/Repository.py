@@ -3440,6 +3440,8 @@ class Repository(CompletableGithubObject):
         :rtype: dict of string to integer
         """
         headers, data = self._requester.requestJsonAndCheck("GET", f"{self.url}/languages")
+        # the requester adds the url to the response, but this is not a language
+        data.pop("url", None)
         return data
 
     def get_license(self) -> ContentFile:
@@ -4140,6 +4142,8 @@ class Repository(CompletableGithubObject):
             f"{self.url}/automated-security-fixes",
             headers={"Accept": Consts.automatedSecurityFixes},
         )
+        # the requester adds the url to the response
+        data.pop("url", None)
         return data
 
     def enable_automated_security_fixes(self) -> bool:
