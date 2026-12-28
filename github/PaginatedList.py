@@ -296,19 +296,20 @@ class PaginatedList(PaginatedListBase[T]):
 
         # we add the per_page parameter if that value is not the default
         # but only if there is no per_page parameter in the firstParams
-        if "per_page" not in firstParams and requester.per_page != Consts.DEFAULT_PER_PAGE:
-            firstParams["per_page"] = requester.per_page
+        self.__firstParams: dict[str, Any] = firstParams.copy()
+        self.__useRequesterPerPage = "per_page" not in self.__firstParams
+        if self.__useRequesterPerPage and requester.per_page != Consts.DEFAULT_PER_PAGE:
+            self.__firstParams["per_page"] = requester.per_page
 
         self.__requester = requester
         self.__contentClass = contentClass
 
         self.__is_rest = firstUrl is not None or firstData is not None
         self.__firstUrl = firstUrl
-        self.__firstParams: dict[str, Any] = firstParams
         self.__firstData = firstData
         self.__firstHeaders = firstHeaders
         self.__nextUrl = firstUrl
-        self.__nextParams: dict[str, Any] = firstParams
+        self.__nextParams = self.__firstParams
         self.__lastUrl: str | None = None
         self.__headers = headers
         self.__list_item = list_item
@@ -431,6 +432,8 @@ class PaginatedList(PaginatedListBase[T]):
             graphql_query=self.__graphql_query,
             graphql_variables=self.__graphql_variables,
         )
+        # A page size added by the requester is still a default for get_page() on the reversed list.
+        r.__useRequesterPerPage = self.__useRequesterPerPage
         r.__reverse()
         return r
 
@@ -584,8 +587,11 @@ class PaginatedList(PaginatedListBase[T]):
         params = dict(self.__firstParams)
         if page != 0:
             params["page"] = page + 1
-        if self.__requester.per_page != Consts.DEFAULT_PER_PAGE:
-            params["per_page"] = self.__requester.per_page
+        if self.__useRequesterPerPage:
+            if self.__requester.per_page == Consts.DEFAULT_PER_PAGE:
+                params.pop("per_page", None)
+            else:
+                params["per_page"] = self.__requester.per_page
         headers, data = self.__requester.requestJsonAndCheck(
             "GET",
             self.__firstUrl,  # type: ignore[arg-type]

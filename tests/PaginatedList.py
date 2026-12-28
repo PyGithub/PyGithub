@@ -810,6 +810,29 @@ class PaginatedList(Framework.TestCase):
         self.g.per_page = 100
         self.assertEqual(len(self.repo.get_issues().get_page(2)), 100)
 
+    def testGetPageUsesExplicitPageSize(self):
+        self.g.per_page = 5
+        repo = self.g.withLazy(True).get_repo("PyGithub/PyGithub")
+        comparison = repo.compare(
+            "afdd9d8db1cce191b19e1ab48e0bdeaa653404af", "89dc95be158f5fb0ce4b71a15414824356963310"
+        )
+        commits = comparison.get_commits(comparison_commits_per_page=2)
+        with self.replayData("PaginatedList.testGetPageWithCustomTotalCountItem.txt"):
+            self.assertEqual(len(commits.get_page(1)), 2)
+
+    def testGetPageUsesUpdatedRequesterPageSize(self):
+        self.g.per_page = 5
+        issues = self.repo.get_issues()
+        self.g.per_page = 100
+        with self.replayData("PaginatedList.testCustomPerPageWithGetPage.txt"):
+            self.assertEqual(len(issues.get_page(2)), 100)
+
+        with mock.patch.object(PaginatedListImpl, "_getLastPageUrl", return_value=None):
+            reversed_issues = issues.reversed
+        self.g.per_page = 30
+        with self.replayData("PaginatedList.testGetFirstPage.txt"):
+            self.assertEqual(reversed_issues.get_page(0)[0].id, 4772349)
+
     def testCustomPerPageIteration(self):
         self.g.per_page = 3
         repo = self.g.get_repo("PyGithub/PyGithub")
