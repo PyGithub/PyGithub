@@ -513,6 +513,42 @@ class Organization(Framework.TestCase):
         self.assertEqual(repo.description, description)
         self.assertTrue(repo.private)
 
+    def testCreateRepoFromTemplateWithCustomProperties(self):
+        requester = mock.Mock()
+        requester.requestJsonAndCheck.return_value = (
+            {},
+            {
+                "name": "hello-world-docker-action-new",
+                "full_name": "BeaverSoftware/hello-world-docker-action-new",
+                "custom_properties": {"team": "core"},
+            },
+        )
+        org = github.Organization.Organization(requester, {}, {"login": "BeaverSoftware"}, completed=True)
+        template_repo = github.Repository.Repository(
+            requester,
+            {},
+            {"name": "hello-world-docker-action", "owner": {"login": "actions"}},
+            completed=True,
+        )
+
+        repo = org.create_repo_from_template(
+            "hello-world-docker-action-new",
+            template_repo,
+            custom_properties={"team": "core"},
+        )
+
+        requester.requestJsonAndCheck.assert_called_once_with(
+            "POST",
+            "/repos/actions/hello-world-docker-action/generate",
+            input={
+                "name": "hello-world-docker-action-new",
+                "owner": "BeaverSoftware",
+                "custom_properties": {"team": "core"},
+            },
+            headers={"Accept": "application/vnd.github.v3+json"},
+        )
+        self.assertEqual(repo.custom_properties, {"team": "core"})
+
     @mock.patch("github.PublicKey.encrypt")
     def testCreateSecretSelected(self, encrypt):
         repos = [self.org.get_repo("TestPyGithub"), self.org.get_repo("FatherBeaver")]
