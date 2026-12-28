@@ -69,6 +69,24 @@ class PaginatedList(Framework.TestCase):
         self.assertTrue(self.list.is_rest)
         self.assertFalse(self.list.is_graphql)
 
+    def testSharedParametersDoNotCarryOneListsPageSizeIntoAnother(self):
+        first_params = {"state": "closed"}
+        small_requester = mock.Mock(per_page=2)
+        large_requester = mock.Mock(per_page=5)
+        small_requester.requestJsonAndCheck.return_value = ({}, [])
+        large_requester.requestJsonAndCheck.return_value = ({}, [])
+
+        small = PaginatedListImpl(github.Rate.Rate, small_requester, "/items", first_params)
+        large = PaginatedListImpl(github.Rate.Rate, large_requester, "/items", first_params)
+        list(small)
+        list(large)
+
+        for requester, page_size in [(small_requester, 2), (large_requester, 5)]:
+            requester.requestJsonAndCheck.assert_called_once_with(
+                "GET", "/items", parameters={"state": "closed", "per_page": page_size}, headers=None
+            )
+        self.assertEqual(first_params, {"state": "closed"})
+
     def testIteration(self):
         self.assertEqual(len(list(self.list)), 333)
 
