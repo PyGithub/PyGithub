@@ -43,7 +43,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from github.GithubObject import Attribute, NonCompletableGithubObject, NotSet
+from github.GithubObject import Attribute, NonCompletableGithubObject, NotSet, Opt
 
 
 class File(NonCompletableGithubObject):
@@ -97,7 +97,7 @@ class File(NonCompletableGithubObject):
         return self._filename.value
 
     @property
-    def patch(self) -> str:
+    def patch(self) -> Opt[str]:
         return self._patch.value
 
     @property
