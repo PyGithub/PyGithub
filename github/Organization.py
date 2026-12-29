@@ -960,6 +960,9 @@ class Organization(CompletableGithubObject):
             self._requester,
             f"{self.url}/{secret_type}/secrets",
             None,
+            attributesTransformer=PaginatedList.override_attributes(
+                {"secrets_url": f"{self.url}/{secret_type}/secrets"}
+            ),
             list_item="secrets",
         )
 
@@ -1084,6 +1087,7 @@ class Organization(CompletableGithubObject):
             self._requester,
             f"{self.url}/actions/variables",
             None,
+            attributesTransformer=PaginatedList.override_attributes({"variables_url": f"{self.url}/actions/variables"}),
             list_item="variables",
         )
 

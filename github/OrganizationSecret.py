@@ -61,6 +61,7 @@ class OrganizationSecret(Secret):
     def _initAttributes(self) -> None:
         self._created_at: Attribute[datetime] = NotSet
         self._name: Attribute[str] = NotSet
+        self._secrets_url: Attribute[str] = NotSet
         self._selected_repositories: Attribute[PaginatedList[Repository]] = NotSet
         self._selected_repositories_url: Attribute[str] = NotSet
         self._updated_at: Attribute[datetime] = NotSet
@@ -178,6 +179,8 @@ class OrganizationSecret(Secret):
             quoted_name = attributes["url"].split("/")[-1]
             name = urllib.parse.unquote(quoted_name)
             self._name = self._makeStringAttribute(name)
+        if "secrets_url" in attributes:
+            self._secrets_url = self._makeStringAttribute(attributes["secrets_url"])
         if "selected_repositories_url" in attributes:
             self._selected_repositories_url = self._makeStringAttribute(attributes["selected_repositories_url"])
         if "updated_at" in attributes:
