@@ -74,24 +74,23 @@ Get the files changed in a Pull Request
     github/Requester.py modified 12 4
     tests/Requester.py added 30 0
 
-Each ``File`` also has a ``patch`` attribute containing the unified diff for that file.
+You can also use ``file.patch`` to get the diff for each file.
 
 Create a review with inline comments
 ------------------------------------
 
-Inline comments use ``line`` (the line number in the file) and ``side`` (``"RIGHT"`` for the new version, ``"LEFT"`` for the old one).
-The line must be part of the diff, otherwise GitHub rejects the whole review.
+To comment on a specific line, set ``line`` to the line number and ``side`` to ``"RIGHT"`` (new code) or ``"LEFT"`` (old code). The line has to be part of the diff or GitHub will reject the review.
 
 .. code-block:: python
 
     >>> repo = g.get_repo("PyGithub/PyGithub")
     >>> pr = repo.get_pull(664)
     >>> comments = [
-    ...     {"path": "github/Requester.py", "line": 42, "side": "RIGHT", "body": "Should this handle a timeout?"},
-    ...     {"path": "tests/Requester.py", "line": 10, "side": "RIGHT", "body": "Nice test case."},
+    ...     {"path": "github/Requester.py", "line": 42, "side": "RIGHT", "body": "Could we add a retry here?"},
+    ...     {"path": "tests/Requester.py", "line": 10, "side": "RIGHT", "body": "Good coverage on this."},
     ... ]
-    >>> review = pr.create_review(body="Looks good, a couple of questions.", event="COMMENT", comments=comments)
+    >>> review = pr.create_review(body="Overall looks good, left a few comments.", event="COMMENT", comments=comments)
     >>> review
     PullRequestReview(id=1234567890, user=NamedUser(login="anonymous"))
 
-``event`` can be ``"APPROVE"``, ``"REQUEST_CHANGES"`` or ``"COMMENT"``. Leave it out to create a pending review that can be submitted later.
+Set ``event`` to ``"APPROVE"``, ``"REQUEST_CHANGES"`` or ``"COMMENT"``. If you leave it out, the review stays pending until you submit it.
