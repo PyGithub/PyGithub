@@ -60,3 +60,38 @@ Add and modify Pull Request comment
     >>> comment.edit("This is a modified comment")
     >>> comment.body
     'This is a modified comment'
+
+Get the files changed in a Pull Request
+---------------------------------------
+
+.. code-block:: python
+
+    >>> repo = g.get_repo("PyGithub/PyGithub")
+    >>> pr = repo.get_pull(664)
+    >>> for file in pr.get_files():
+    ...     print(file.filename, file.status, file.additions, file.deletions)
+    ...
+    github/Requester.py modified 12 4
+    tests/Requester.py added 30 0
+
+Each ``File`` also has a ``patch`` attribute containing the unified diff for that file.
+
+Create a review with inline comments
+------------------------------------
+
+Inline comments use ``line`` (the line number in the file) and ``side`` (``"RIGHT"`` for the new version, ``"LEFT"`` for the old one).
+The line must be part of the diff, otherwise GitHub rejects the whole review.
+
+.. code-block:: python
+
+    >>> repo = g.get_repo("PyGithub/PyGithub")
+    >>> pr = repo.get_pull(664)
+    >>> comments = [
+    ...     {"path": "github/Requester.py", "line": 42, "side": "RIGHT", "body": "Should this handle a timeout?"},
+    ...     {"path": "tests/Requester.py", "line": 10, "side": "RIGHT", "body": "Nice test case."},
+    ... ]
+    >>> review = pr.create_review(body="Looks good, a couple of questions.", event="COMMENT", comments=comments)
+    >>> review
+    PullRequestReview(id=1234567890, user=NamedUser(login="anonymous"))
+
+``event`` can be ``"APPROVE"``, ``"REQUEST_CHANGES"`` or ``"COMMENT"``. Leave it out to create a pending review that can be submitted later.
