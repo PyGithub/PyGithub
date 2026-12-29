@@ -548,11 +548,19 @@ class Organization(Framework.TestCase):
 
     def testGetSecrets(self):
         secrets = self.org.get_secrets()
-        self.assertEqual(len(list(secrets)), 1)
+        self.assertListKeyEqual(
+            secrets,
+            lambda s: s.url,
+            ["https://api.github.com/orgs/BeaverSoftware/actions/secrets/secret-name"],
+        )
 
     def testGetDependabotSecrets(self):
         secrets = self.org.get_secrets(secret_type="dependabot")
-        self.assertEqual(len(list(secrets)), 1)
+        self.assertListKeyEqual(
+            secrets,
+            lambda s: s.url,
+            ["https://api.github.com/orgs/BeaverSoftware/dependabot/secrets/secret-name"],
+        )
 
     def testGetDependabotAlerts(self):
         alerts = self.org.get_dependabot_alerts()
@@ -675,7 +683,11 @@ class Organization(Framework.TestCase):
 
     def testGetVariables(self):
         variables = self.org.get_variables()
-        self.assertEqual(len(list(variables)), 1)
+        self.assertListKeyEqual(
+            variables,
+            lambda v: v.url,
+            ["https://api.github.com/orgs/BeaverSoftware/actions/variables/variable-name"],
+        )
 
     def testEditVariable(self):
         variable = self.org.get_variable("variable-name")
