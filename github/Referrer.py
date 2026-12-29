@@ -50,7 +50,7 @@ class Referrer(NonCompletableGithubObject):
     This class represents a popylar Referrer for a GitHub repository.
 
     The reference can be found here
-    https://docs.github.com/en/rest/reference/repos#traffic
+    https://docs.github.com/en/rest/metrics/traffic#get-top-referral-sources
 
     The OpenAPI schema can be found at
 
