@@ -52,7 +52,7 @@ from typing import TYPE_CHECKING, Any
 import github.GithubObject
 import github.NamedUser
 import github.Organization
-from github.GithubObject import Attribute, NonCompletableGithubObject, NotSet
+from github.GithubObject import Attribute, NonCompletableGithubObject, NotSet, Opt, is_optional
 
 if TYPE_CHECKING:
     from github.NamedUser import NamedUser
@@ -176,6 +176,23 @@ class PullRequestReview(NonCompletableGithubObject):
         headers, data = self._requester.requestJsonAndCheck(
             "PUT",
             f"{self.pull_request_url}/reviews/{self.id}",
+            input=post_parameters,
+        )
+        self._useAttributes(data)
+
+    def submit(self, event: str, body: Opt[str] = NotSet) -> None:
+        """
+        Submit a pending review with ``APPROVE``, ``REQUEST_CHANGES`` or ``COMMENT``.
+
+        :calls: `POST /repos/{owner}/{repo}/pulls/{pull_number}/reviews/{review_id}/events
+                <https://docs.github.com/en/rest/pulls/reviews#submit-a-review-for-a-pull-request>`_
+        """
+        assert event in ("APPROVE", "REQUEST_CHANGES", "COMMENT"), event
+        assert is_optional(body, str), body
+        post_parameters = NotSet.remove_unset_items({"event": event, "body": body})
+        headers, data = self._requester.requestJsonAndCheck(
+            "POST",
+            f"{self.pull_request_url}/reviews/{self.id}/events",
             input=post_parameters,
         )
         self._useAttributes(data)

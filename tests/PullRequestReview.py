@@ -47,7 +47,11 @@
 
 from __future__ import annotations
 
+import unittest
 from datetime import datetime, timezone
+from unittest import mock
+
+import github.PullRequestReview
 
 from . import Framework
 
@@ -111,3 +115,30 @@ class PullRequestReview(Framework.TestCase):
             repr(self.pullreview),
             'PullRequestReview(user=NamedUser(login="jzelinskie"), id=28482091)',
         )
+
+
+class SubmitPullRequestReview(unittest.TestCase):
+    def setUp(self):
+        self.requester = mock.Mock()
+        self.pull_url = "https://api.github.com/repos/owner/repo/pulls/42"
+        self.review = github.PullRequestReview.PullRequestReview(
+            self.requester, {}, {"id": 7, "pull_request_url": self.pull_url, "state": "PENDING"}
+        )
+
+    def testSubmitWithBody(self):
+        body = "Please add a test."
+        self.requester.requestJsonAndCheck.return_value = {}, {"state": "CHANGES_REQUESTED", "body": body}
+        self.review.submit("REQUEST_CHANGES", body)
+        self.requester.requestJsonAndCheck.assert_called_once_with(
+            "POST", f"{self.pull_url}/reviews/7/events", input={"event": "REQUEST_CHANGES", "body": body}
+        )
+        self.assertEqual(self.review.state, "CHANGES_REQUESTED")
+        self.assertEqual(self.review.body, body)
+
+    def testSubmitWithoutBody(self):
+        self.requester.requestJsonAndCheck.return_value = {}, {"state": "APPROVED"}
+        self.review.submit("APPROVE")
+        self.requester.requestJsonAndCheck.assert_called_once_with(
+            "POST", f"{self.pull_url}/reviews/7/events", input={"event": "APPROVE"}
+        )
+        self.assertEqual(self.review.state, "APPROVED")
