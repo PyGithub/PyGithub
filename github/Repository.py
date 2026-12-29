@@ -233,6 +233,7 @@ import github.Project
 import github.PublicKey
 import github.PullRequest
 import github.PullRequestComment
+import github.PullRequestStack
 import github.Referrer
 import github.RepoCodeSecurityConfig
 import github.RepositoryAdvisory
@@ -327,6 +328,7 @@ if TYPE_CHECKING:
     from github.PublicKey import PublicKey
     from github.PullRequest import PullRequest
     from github.PullRequestComment import PullRequestComment
+    from github.PullRequestStack import PullRequestStack
     from github.Referrer import Referrer
     from github.RepoCodeSecurityConfig import RepoCodeSecurityConfig
     from github.RepositoryAdvisory import RepositoryAdvisory
@@ -3523,6 +3525,31 @@ class Repository(CompletableGithubObject):
         assert isinstance(number, int), number
         url = f"{self.url}/pulls/{number}"
         return github.PullRequest.PullRequest(self._requester, url=url)
+
+    def get_pull_request_stack(self, number: int) -> PullRequestStack:
+        """
+        :calls: `GET /repos/{owner}/{repo}/stacks/{stack_number} <https://docs.github.com/en/rest/pulls/stacks#get-a-pull-request-stack>`_
+        :param number: integer
+        :rtype: :class:`github.PullRequestStack.PullRequestStack`
+        """
+        assert isinstance(number, int), number
+        url = f"{self.url}/stacks/{number}"
+        return github.PullRequestStack.PullRequestStack(self._requester, url=url)
+
+    def get_pull_request_stacks(self, pull_request: Opt[int] = NotSet) -> PaginatedList[PullRequestStack]:
+        """
+        :calls: `GET /repos/{owner}/{repo}/stacks <https://docs.github.com/en/rest/pulls/stacks#list-pull-request-stacks>`_
+        :param pull_request: integer, number of a pull request, only returns the stack that contains it
+        :rtype: :class:`PaginatedList` of :class:`github.PullRequestStack.PullRequestStack`
+        """
+        assert is_optional(pull_request, int), pull_request
+        url_parameters = NotSet.remove_unset_items({"pull_request": pull_request})
+        return PaginatedList(
+            github.PullRequestStack.PullRequestStack,
+            self._requester,
+            f"{self.url}/stacks",
+            url_parameters,
+        )
 
     def get_pulls(
         self,
