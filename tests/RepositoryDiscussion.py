@@ -173,9 +173,12 @@ class RepositoryDiscussion(Framework.TestCase):
         self.assertEqual(self.discussion.title, "How to get a list of custom repository properties?")
         self.assertEqual(self.discussion.updated_at, datetime(2024, 8, 29, 16, 1, 0, tzinfo=timezone.utc))
 
-        self.assertListEqual(
-            [c.node_id for c in self.discussion.get_comments("id")], ["DC_kwDOADYVqs4AnxkU", "DC_kwDOADYVqs4AoA2V"]
-        )
+        comments = self.discussion.get_comments("id")
+        comment_ids = ["DC_kwDOADYVqs4AnxkU", "DC_kwDOADYVqs4AoA2V"]
+        self.assertListEqual([c.node_id for c in comments], comment_ids)
+        with self.captureRequests() as requests:
+            self.assertListEqual([c.node_id for c in reversed(comments)], comment_ids[::-1])
+        self.assertEqual(len(requests), 0)
         self.assertEqual(self.discussion.get_labels().totalCount, 0)
         self.assertEqual(self.discussion.get_reactions().totalCount, 0)
 

@@ -406,9 +406,11 @@ class PaginatedList(PaginatedListBase[T]):
         return self.__incomplete_results
 
     def _getLastPageUrl(self) -> str | None:
+        if self.__firstUrl is None:
+            return None
         headers, data = self.__requester.requestJsonAndCheck(
             "GET",
-            self.__firstUrl,  # type: ignore[arg-type]
+            self.__firstUrl,
             parameters=self.__nextParams,
             headers=self.__headers,
         )
