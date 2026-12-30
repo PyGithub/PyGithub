@@ -72,6 +72,24 @@ class PaginatedList(Framework.TestCase):
     def testIteration(self):
         self.assertEqual(len(list(self.list)), 333)
 
+    def testIterationWithCompactLinkHeader(self):
+        requester = mock.Mock(per_page=30)
+        next_url = "https://api.github.com/items?labels=one;two&page=2"
+        headers = {"link": f'<{next_url}>;rel="next",<{next_url}>;rel="last"'}
+        requester.requestJsonAndCheck.side_effect = [(headers, [{"limit": 1}]), ({}, [{"limit": 2}])]
+        items = PaginatedListImpl(github.Rate.Rate, requester, "/items")
+
+        self.assertEqual([item.limit for item in items], [1, 2])
+        requester.requestJsonAndCheck.assert_called_with("GET", next_url, parameters={}, headers=None)
+
+    def testTotalCountWithLinkParameterBeforeRel(self):
+        requester = mock.Mock(per_page=30)
+        headers = {"link": '<https://api.github.com/items?page=7>; type="application/json"; rel="last"'}
+        requester.requestJsonAndCheck.return_value = headers, [{"limit": 1}]
+        items = PaginatedListImpl(github.Rate.Rate, requester, "/items")
+
+        self.assertEqual(items.totalCount, 7)
+
     def testIterationWithPrefetchedFirstPage(self):
         # test data taken from EnterpriseAdmin.testGetEnterpriseUsers
         users = self.licenses.users
