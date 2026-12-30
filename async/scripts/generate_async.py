@@ -323,10 +323,11 @@ PRESERVE_TEST_FILES = frozenset({"ReplayData"})
 # VcrSerializer.py, a vcrpy serializer format with no dependency on the classic package at all.
 COPY_TEST_FILES = ("VcrSerializer.py",)
 
-# tests/AsyncFramework.py (self-contained: see the file's own docstring for why) is copied in
-# from this hand-maintained template, same idea as COPY_TEST_FILES but sourced from scripts/
-# (which sync_async.sh doesn't touch) instead of the classic tests/ dir.
-TEMPLATE_TEST_FILES = {"AsyncFramework.py": REPO_ROOT / "scripts" / "async_framework_template.py"}
+# Async-only test infrastructure and tests that need a real async HTTP transport.
+TEMPLATE_TEST_FILES = {
+    "AsyncFramework.py": REPO_ROOT / "scripts" / "async_framework_template.py",
+    "AsyncGithubRetry.py": REPO_ROOT / "scripts" / "async_retry_tests.py",
+}
 
 # Public exports of the generated githubasyncio/__init__.py: {module: (name, ...)}.
 ASYNC_INIT_EXPORTS: dict[str, tuple[str, ...]] = {"MainClass": ("Github",)}
@@ -575,6 +576,31 @@ PATCHES: dict[str, list[Patch]] = {
             replace="        token = await self.__app.refresh_access_token(self._refresh_token)",
         ),
     ],
+    "GithubRetry": [
+        Patch(
+            reason="urllib3 calls increment synchronously. Defer a 403 without Retry-After to the async adapter.",
+            match="    def increment(  # type: ignore[override]",
+            replace="""    def is_retry(self, method: str, status_code: int, has_retry_after: bool = False) -> bool:
+        if status_code == 403 and not has_retry_after:
+            return False
+        return super().is_retry(method, status_code, has_retry_after)
+
+    def should_inspect(self, method: str, status: int, has_retry_after: bool) -> bool:
+        return status == 403 and not has_retry_after and super().is_retry(method, status)
+
+    def increment(  # type: ignore[override]""",
+        ),
+        Patch(
+            reason="read the body buffered by AsyncRetryAdapter without changing Retry.increment's signature",
+            match="content = self.get_content(response, url)",
+            replace="content = response._awaited_body",
+        ),
+        Patch(
+            reason="the async transport uses the asynchronous connection pool",
+            match="_pool: urllib3.ConnectionPool | None",
+            replace="_pool: urllib3.AsyncHTTPConnectionPool | None",
+        ),
+    ],
     "Requester": [
         Patch(
             reason="Auth.authentication() is a coroutine (see PATCHES['Auth']), but a user-defined "
@@ -596,11 +622,11 @@ PATCHES: dict[str, list[Patch]] = {
             ),
         ),
         Patch(
-            reason="mount the async adapter on the async session (adapters.HTTPAdapter is sync-only)",
-            regex=True,
+            reason="use the async adapter that can await 403 bodies before applying GithubRetry",
             count=2,
-            match=r"adapters\.HTTPAdapter\(",
-            replace="adapters.AsyncHTTPAdapter(",
+            match="        self.adapter = adapters.HTTPAdapter(",
+            replace="        from githubasyncio.AsyncRetryAdapter import AsyncRetryAdapter\n\n"
+            "        self.adapter = AsyncRetryAdapter(",
         ),
     ],
     "GithubIntegration": [
@@ -6390,6 +6416,10 @@ def main():
             content = _apply_patches(f"{subpkg}/{p.stem}", content)
             write_file(DST_PKG / subpkg / p.name, AUTO_HEADER + content)
             generated_count += 1
+
+    retry_adapter = REPO_ROOT / "scripts" / "async_retry_adapter.py"
+    write_file(DST_PKG / "AsyncRetryAdapter.py", AUTO_HEADER + retry_adapter.read_text(encoding="utf-8"))
+    generated_count += 1
 
     # Generate transformed source files
     reexport_count = 0
