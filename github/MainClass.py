@@ -725,7 +725,7 @@ class Github:
         """
         :calls: `GET /search/repositories <https://docs.github.com/en/rest/reference/search>`_
         :param query: string
-        :param sort: string ('stars', 'forks', 'updated')
+        :param sort: string ('stars', 'forks', 'help-wanted-issues', 'updated')
         :param order: string ('asc', 'desc')
         :param qualifiers: keyword dict query qualifiers
         :rtype: :class:`PaginatedList` of :class:`github.Repository.RepositorySearchResult`
@@ -739,7 +739,7 @@ class Github:
         assert isinstance(query, str), query
         url_parameters = dict()
         if sort is not NotSet:  # pragma no branch (Should be covered)
-            assert sort in ("stars", "forks", "updated"), sort
+            assert sort in ("stars", "forks", "help-wanted-issues", "updated"), sort
             url_parameters["sort"] = sort
         if order is not NotSet:  # pragma no branch (Should be covered)
             assert order in ("asc", "desc"), order
@@ -819,7 +819,8 @@ class Github:
         """
         :calls: `GET /search/issues <https://docs.github.com/en/rest/reference/search>`_
         :param query: string
-        :param sort: string ('comments', 'created', 'updated')
+        :param sort: string ('comments', 'reactions', 'reactions-+1', 'reactions--1', 'reactions-smile',
+               'reactions-thinking_face', 'reactions-heart', 'reactions-tada', 'interactions', 'created', 'updated')
         :param order: string ('asc', 'desc')
         :param qualifiers: keyword dict query qualifiers
         :rtype: :class:`PaginatedList` of :class:`github.Issue.IssueSearchResult`
@@ -833,7 +834,19 @@ class Github:
         assert isinstance(query, str), query
         url_parameters = dict()
         if sort is not NotSet:
-            assert sort in ("comments", "created", "updated"), sort
+            assert sort in (
+                "comments",
+                "reactions",
+                "reactions-+1",
+                "reactions--1",
+                "reactions-smile",
+                "reactions-thinking_face",
+                "reactions-heart",
+                "reactions-tada",
+                "interactions",
+                "created",
+                "updated",
+            ), sort
             url_parameters["sort"] = sort
         if order is not NotSet:
             assert order in ("asc", "desc"), order
