@@ -301,3 +301,29 @@ class Search(Framework.TestCase):
         # Example taken from #236
         issues = self.g.search_issues("repo:saltstack/salt-api type:Issues updated:>2014-03-04T18:28:11Z")
         self.assertEqual(issues[0].id, 29138794)
+
+    def testSearchSortValues(self):
+        # https://docs.github.com/en/rest/search/search
+        for search, sorts in [
+            (self.g.search_repositories, ["stars", "forks", "help-wanted-issues", "updated"]),
+            (
+                self.g.search_issues,
+                [
+                    "comments",
+                    "reactions",
+                    "reactions-+1",
+                    "reactions--1",
+                    "reactions-smile",
+                    "reactions-thinking_face",
+                    "reactions-heart",
+                    "reactions-tada",
+                    "interactions",
+                    "created",
+                    "updated",
+                ],
+            ),
+        ]:
+            for sort in sorts:
+                with self.subTest(search=search.__name__, sort=sort):
+                    # this does not send any request
+                    self.assertEqual(search("query", sort=sort)._PaginatedList__firstParams["sort"], sort)
