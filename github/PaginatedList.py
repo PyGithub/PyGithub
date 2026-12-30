@@ -59,7 +59,9 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable, Iterator
+from email.message import Message
 from typing import Any, Generic, TypeVar, overload
 
 from github import Consts
@@ -567,14 +569,20 @@ class PaginatedList(PaginatedListBase[T]):
             )
 
     def __parseLinkHeader(self, headers: dict[str, str | int]) -> dict[str, str]:
+        header = headers.get("link")
+        if not isinstance(header, str):
+            return {}
+
         links = {}
-        if "link" in headers and isinstance(headers["link"], str):
-            linkHeaders = headers["link"].split(", ")
-            for linkHeader in linkHeaders:
-                url, rel, *rest = linkHeader.split("; ")
-                url = url[1:-1]
-                rel = rel[5:-1]
-                links[rel] = url
+        for link in re.split(r",\s*(?=<)", header):
+            # A URI may contain semicolons. Only parse parameters after its closing bracket.
+            target, _, params = link.partition(">")
+            message = Message()
+            message["Link"] = params
+            rel = message.get_param("rel", header="Link")
+            if isinstance(rel, str):
+                for relation in rel.split():
+                    links[relation] = target.strip().removeprefix("<")
         return links
 
     def get_page(self, page: int) -> Page[T]:
