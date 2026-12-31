@@ -1020,6 +1020,7 @@ class Requester:
                         o.port,
                         retry=self.__retry,
                         pool_size=self.__pool_size,
+                        verify=self.__verify,
                     )
                     self.__custom_connections.append(cnx)
                 elif o.scheme == "https":
@@ -1028,6 +1029,7 @@ class Requester:
                         o.port,
                         retry=self.__retry,
                         pool_size=self.__pool_size,
+                        verify=self.__verify,
                     )
                     self.__custom_connections.append(cnx)
         return cnx
