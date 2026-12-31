@@ -36,6 +36,26 @@ from . import Framework
 
 
 class Equality(Framework.TestCase):
+    def testLazyAndCompletedRepositoryEquality(self):
+        lazy = self.g.withLazy(True).get_repo("PyGithub/PyGithub")
+        with self.replayData("Repository.setUp.txt"):
+            completed = self.g.get_repo("PyGithub/PyGithub")
+
+        self.assertEqual(lazy, completed)
+        self.assertEqual(hash(lazy), hash(completed))
+        self.assertEqual(len({lazy, completed}), 1)
+        self.assertFalse(lazy.completed)
+
+    def testRepositoryHashAfterCompletion(self):
+        repo = self.g.withLazy(True).get_repo("PyGithub/PyGithub")
+        repos = {repo: "cached"}
+        original_hash = hash(repo)
+        with self.replayData("Repository.setUp.txt"):
+            repo.complete()
+
+        self.assertEqual(hash(repo), original_hash)
+        self.assertEqual(repos[repo], "cached")
+
     def testUserEquality(self):
         u1 = self.g.get_user("jacquev6")
         u2 = self.g.get_user("jacquev6")

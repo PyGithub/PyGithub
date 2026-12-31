@@ -694,7 +694,10 @@ class CompletableGithubObject(GithubObject, ABC):
         )
 
     def __hash__(self) -> int:
-        return hash(self._url.value)
+        # Match __eq__ even when completion replaces a relative URL with an absolute one.
+        url = self._url.value
+        base_url = self.requester.base_url
+        return hash((base_url, url.removeprefix(base_url) if url is not None else None))
 
     def __ne__(self, other: Any) -> bool:
         return not self == other
