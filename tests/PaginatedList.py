@@ -87,6 +87,20 @@ class PaginatedList(Framework.TestCase):
             )
         self.assertEqual(first_params, {"state": "closed"})
 
+    def testCommitFilesUsesCurrentPageSizeOnEachAccess(self):
+        g = self.g.withLazy(True)
+        commit = g.get_repo("PyGithub/PyGithub").get_commit("main")
+        with mock.patch.object(g.requester, "requestJsonAndCheck", return_value=({}, {"files": []})) as request:
+            g.per_page = 100
+            list(commit.files)
+            g.per_page = 50
+            list(commit.files)
+
+        self.assertEqual(
+            [call.kwargs["parameters"] for call in request.call_args_list],
+            [{"page": 1, "per_page": 100}, {"page": 1, "per_page": 50}],
+        )
+
     def testIteration(self):
         self.assertEqual(len(list(self.list)), 333)
 
