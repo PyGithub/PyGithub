@@ -300,6 +300,20 @@ class Requester(Framework.TestCase):
         mocked_custom_connection.close.assert_called_once_with()
         self.assertIsNone(requester._Requester__connection)
 
+    def testCustomConnectionVerify(self):
+        # hosts that differ from base_url, used to upload and download release assets
+        urls = [
+            "https://uploads.github.com/repos/octo/hello/releases/1/assets",
+            "https://release-assets.githubusercontent.com/github-production-release-asset/1",
+        ]
+        for verify in [True, False, "/path/to/ca.pem"]:
+            requester = github.Github(verify=verify).requester
+            for url in urls:
+                with self.subTest(verify=verify, url=url):
+                    with mock.patch.object(requester, "_Requester__httpsConnectionClass") as connection:
+                        requester._Requester__customConnection(url)
+                    self.assertEqual(connection.call_args.kwargs["verify"], verify)
+
     def testLoggingRedirection(self):
         self.assertEqual(self.g.get_repo("EnricoMi/test").name, "test-renamed")
         self.logger.info.assert_called_once_with(
