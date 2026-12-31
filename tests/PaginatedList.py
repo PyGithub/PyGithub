@@ -69,6 +69,38 @@ class PaginatedList(Framework.TestCase):
         self.assertTrue(self.list.is_rest)
         self.assertFalse(self.list.is_graphql)
 
+    def testSharedParametersDoNotCarryOneListsPageSizeIntoAnother(self):
+        first_params = {"state": "closed"}
+        small_requester = mock.Mock(per_page=2)
+        large_requester = mock.Mock(per_page=5)
+        small_requester.requestJsonAndCheck.return_value = ({}, [])
+        large_requester.requestJsonAndCheck.return_value = ({}, [])
+
+        small = PaginatedListImpl(github.Rate.Rate, small_requester, "/items", first_params)
+        large = PaginatedListImpl(github.Rate.Rate, large_requester, "/items", first_params)
+        list(small)
+        list(large)
+
+        for requester, page_size in [(small_requester, 2), (large_requester, 5)]:
+            requester.requestJsonAndCheck.assert_called_once_with(
+                "GET", "/items", parameters={"state": "closed", "per_page": page_size}, headers=None
+            )
+        self.assertEqual(first_params, {"state": "closed"})
+
+    def testCommitFilesUsesCurrentPageSizeOnEachAccess(self):
+        g = self.g.withLazy(True)
+        commit = g.get_repo("PyGithub/PyGithub").get_commit("main")
+        with mock.patch.object(g.requester, "requestJsonAndCheck", return_value=({}, {"files": []})) as request:
+            g.per_page = 100
+            list(commit.files)
+            g.per_page = 50
+            list(commit.files)
+
+        self.assertEqual(
+            [call.kwargs["parameters"] for call in request.call_args_list],
+            [{"page": 1, "per_page": 100}, {"page": 1, "per_page": 50}],
+        )
+
     def testIteration(self):
         self.assertEqual(len(list(self.list)), 333)
 

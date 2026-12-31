@@ -292,7 +292,7 @@ class PaginatedList(PaginatedListBase[T]):
             if not (isinstance(list_item, list) and all(isinstance(item, str) for item in list_item)):
                 raise ValueError("With graphql_query given, item_list must be a list of strings")
 
-        firstParams = firstParams or {}
+        firstParams = firstParams.copy() if firstParams is not None else {}
 
         # we add the per_page parameter if that value is not the default
         # but only if there is no per_page parameter in the firstParams
