@@ -1845,7 +1845,7 @@ class Organization(CompletableGithubObject):
         post_parameters = property.to_dict()
         property_name = post_parameters.pop("property_name")
         headers, data = self._requester.requestJsonAndCheck(
-            "PUT", f"{self.url}/properties/schema/{property_name}", input=post_parameters
+            "PUT", f"{self.url}/properties/schema/{urllib.parse.quote(property_name)}", input=post_parameters
         )
         return github.OrganizationCustomProperty.OrganizationCustomProperty(
             requester=self._requester, headers=headers, attributes=data
@@ -1858,7 +1858,9 @@ class Organization(CompletableGithubObject):
         :rtype: None
         """
         assert isinstance(property_name, str), property_name
-        self._requester.requestJsonAndCheck("DELETE", f"{self.url}/properties/schema/{property_name}")
+        self._requester.requestJsonAndCheck(
+            "DELETE", f"{self.url}/properties/schema/{urllib.parse.quote(property_name)}"
+        )
 
     def list_custom_property_values(
         self, repository_query: Opt[str] = NotSet

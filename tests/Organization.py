@@ -940,6 +940,15 @@ class Organization(Framework.TestCase):
         self.assertEqual(config.id, repo_config.configuration.id)
         repo.detach_security_config()
 
+    def testCustomPropertyNameWithHashIsQuoted(self):
+        url = f"{self.org.url}/properties/schema/cost%23center"
+        with mock.patch.object(self.org._requester, "requestJsonAndCheck") as request:
+            request.return_value = ({}, {"property_name": "cost#center"})
+            self.org.create_custom_property(CustomProperty(property_name="cost#center", value_type="string"))
+            self.assertEqual(request.call_args.args, ("PUT", url))
+            self.org.remove_custom_property("cost#center")
+            self.assertEqual(request.call_args.args, ("DELETE", url))
+
     def testGetReposForCodeSecurityConfig(self):
         repo_statuses = self.org.get_repos_for_code_security_config(id=182032)
         status = repo_statuses[0]
