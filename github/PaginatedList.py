@@ -600,7 +600,11 @@ class PaginatedList(PaginatedListBase[T]):
                 self.__incomplete_results = data.get("incomplete_results")
             data = data[self.__list_item]
         return Page(
-            [self.__contentClass(self.__requester, headers, self._transformAttributes(element)) for element in data],
+            [
+                self.__contentClass(self.__requester, headers, self._transformAttributes(element))
+                for element in data
+                if element is not None
+            ],
             self.__requester,
             headers,
         )

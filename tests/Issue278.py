@@ -42,3 +42,10 @@ class Issue278(Framework.TestCase):
 
     def testIteration(self):
         self.assertEqual(len(list(self.list)), 333)
+
+    def testGetPageSkipsNullEntries(self):
+        with self.replayData("Issue278.testIteration.txt"):
+            pages = [self.list.get_page(i) for i in range(14)]
+        self.assertEqual([len(page) for page in pages], [25] * 13 + [8])
+        self.assertEqual(pages[-2][0].id, 413771)
+        self.assertEqual(pages[-1][-1].id, 94898)
