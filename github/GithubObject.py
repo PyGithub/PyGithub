@@ -819,6 +819,7 @@ class CompletableGithubObjectWithPaginatedProperty(CompletableGithubObject):
         assert per_page is None or isinstance(per_page, int) and per_page > 0, per_page
 
         # we set page=1 to get pagination links, PaginatedList can work from there
+        self._use_requester_per_page = per_page is None
         self.__pagination_parameters = {"page": 1}
         if per_page is not None:
             # we set the given per_page

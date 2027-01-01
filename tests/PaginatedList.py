@@ -824,14 +824,41 @@ class PaginatedList(Framework.TestCase):
         self.g.per_page = 5
         issues = self.repo.get_issues()
         self.g.per_page = 100
+        with mock.patch.object(PaginatedListImpl, "_getLastPageUrl", return_value=None):
+            reversed_issues = issues.reversed
+        with self.replayData("PaginatedList.testCustomPerPageWithGetPage.txt"):
+            self.assertEqual(len(reversed_issues.get_page(2)), 100)
+
+    def testGetPageKeepsInitialPageSizeAfterReset(self):
+        self.g.per_page = 100
+        issues = self.repo.get_issues()
+        self.g.per_page = 30
         with self.replayData("PaginatedList.testCustomPerPageWithGetPage.txt"):
             self.assertEqual(len(issues.get_page(2)), 100)
 
-        with mock.patch.object(PaginatedListImpl, "_getLastPageUrl", return_value=None):
-            reversed_issues = issues.reversed
-        self.g.per_page = 30
-        with self.replayData("PaginatedList.testGetFirstPage.txt"):
-            self.assertEqual(reversed_issues.get_page(0)[0].id, 4772349)
+    def testGetPageUsesUpdatedRequesterPageSizeForPaginatedProperty(self):
+        g = self.g.withLazy(True)
+        g.per_page = 5
+        repo = g.get_repo("PyGithub/PyGithub")
+        commit = repo.get_commit("c1afa41427578eaa488e768b88a2d88e3ffd78ac")
+        g.per_page = 2
+        with self.replayData("PaginatedList.testGetPageWithoutTotalCountItemKeepsTotalCount.txt"):
+            files = commit.files
+            self.assertEqual(files.totalCount, 5)
+            self.assertEqual(len(files.get_page(1)), 2)
+
+    def testGetPageKeepsExplicitPageSizeMatchingRequester(self):
+        g = self.g.withLazy(True)
+        g.per_page = 2
+        repo = g.get_repo("PyGithub/PyGithub")
+        comparison = repo.compare(
+            "afdd9d8db1cce191b19e1ab48e0bdeaa653404af",
+            "89dc95be158f5fb0ce4b71a15414824356963310",
+            comparison_commits_per_page=2,
+        )
+        g.per_page = 5
+        with self.replayData("PaginatedList.testGetPageWithCustomTotalCountItem.txt"):
+            self.assertEqual(len(comparison.commits.get_page(1)), 2)
 
     def testCustomPerPageIteration(self):
         self.g.per_page = 3

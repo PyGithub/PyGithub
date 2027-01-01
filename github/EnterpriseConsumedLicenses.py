@@ -101,6 +101,7 @@ class EnterpriseConsumedLicenses(CompletableGithubObjectWithPaginatedProperty):
             self._requester,
             self.url,
             self._pagination_parameters,
+            _use_requester_per_page=self._use_requester_per_page,
             headers=None,
             list_item="users",
             firstData=self.raw_data if self.completed else None,
@@ -123,6 +124,7 @@ class EnterpriseConsumedLicenses(CompletableGithubObjectWithPaginatedProperty):
             self._requester,
             self.url,
             self._pagination_parameters_with(page=1, per_page=licence_users_per_page),
+            _use_requester_per_page=self._use_requester_per_page and licence_users_per_page is None,
             headers=None,
             list_item="users",
         )
