@@ -1050,7 +1050,7 @@ class Requester:
             exc = GithubException.TwoFactorException
         elif status == 403 and lc_message.startswith("missing or invalid user agent string"):
             exc = GithubException.BadUserAgentException
-        elif status == 403 and cls.isRateLimitError(lc_message):
+        elif status in (403, 429) and cls.isRateLimitError(lc_message):
             exc = GithubException.RateLimitExceededException
         elif status == 404 and ("not found" in lc_message or "no object found" in lc_message):
             exc = GithubException.UnknownObjectException

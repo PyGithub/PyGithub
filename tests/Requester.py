@@ -928,18 +928,19 @@ class Requester(Framework.TestCase):
         )
 
     def testShouldCreateRateLimitExceededException(self):
-        for message in self.PrimaryRateLimitErrors + self.SecondaryRateLimitErrors:
-            with self.subTest(message=message):
-                exc = self.g._Github__requester.createException(403, {"header": "value"}, {"message": message})
-                self.assertException(
-                    exc,
-                    github.RateLimitExceededException,
-                    None,
-                    403,
-                    {"message": message},
-                    {"header": "value"},
-                    f'403 {{"message": "{message}"}}',
-                )
+        for status in (403, 429):
+            for message in self.PrimaryRateLimitErrors + self.SecondaryRateLimitErrors:
+                with self.subTest(status=status, message=message):
+                    exc = self.g._Github__requester.createException(status, {"header": "value"}, {"message": message})
+                    self.assertException(
+                        exc,
+                        github.RateLimitExceededException,
+                        None,
+                        status,
+                        {"message": message},
+                        {"header": "value"},
+                        f'{status} {{"message": "{message}"}}',
+                    )
 
     def testShouldCreateUnknownObjectException(self):
         exc = self.g._Github__requester.createException(404, {"header": "value"}, {"message": "Not Found"})
