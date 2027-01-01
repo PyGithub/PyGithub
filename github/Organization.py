@@ -93,6 +93,7 @@
 from __future__ import annotations
 
 import urllib.parse
+import warnings
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -1478,19 +1479,34 @@ class Organization(CompletableGithubObject):
             input=parameters,
         )
 
-    def cancel_invitation(self, invitee: NamedUser) -> bool:
+    def cancel_invitation(
+        self,
+        invitation: github.NamedUser.OrganizationInvitation | None = None,
+        invitee: github.NamedUser.OrganizationInvitation | None = None,
+    ) -> bool:
         """
         Cancel a pending invitation returned by :meth:`get_invitations`.
 
         GitHub requires the invitation's ID. A user returned by
-        :meth:`~github.MainClass.Github.get_user` has a different ID.
+        :meth:`~github.MainClass.Github.get_user` has a different ID, so a
+        plain :class:`~github.NamedUser.NamedUser` is not accepted here.
 
         :calls: `DELETE /orgs/{org}/invitations/{invitation_id} <https://docs.github.com/en/rest/orgs/members#cancel-an-organization-invitation>`_
-        :param invitee: The :class:`~github.NamedUser.OrganizationInvitation` to cancel.
+        :param invitation: The :class:`~github.NamedUser.OrganizationInvitation` to cancel.
+        :param invitee: deprecated, use `invitation` instead
         :rtype: bool
         """
-        assert isinstance(invitee, github.NamedUser.NamedUser), invitee
-        status, headers, data = self._requester.requestJson("DELETE", f"{self.url}/invitations/{invitee.id}")
+        if invitee is not None:
+            if invitation is not None:
+                raise TypeError("cancel_invitation() got both 'invitation' and deprecated 'invitee'")
+            warnings.warn(
+                "Argument invitee is deprecated, please use invitation instead",
+                category=DeprecationWarning,
+                stacklevel=2,
+            )
+            invitation = invitee
+        assert isinstance(invitation, github.NamedUser.OrganizationInvitation), invitation
+        status, headers, data = self._requester.requestJson("DELETE", f"{self.url}/invitations/{invitation.id}")
         return status == 204
 
     def has_in_members(self, member: NamedUser) -> bool:
