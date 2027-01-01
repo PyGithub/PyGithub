@@ -363,6 +363,23 @@ class Requester(Framework.TestCase):
             "to /repositories/638123443/issues?state=closed"
         )
 
+    def testDownloadFollowsRedirectionToStorage(self):
+        # replay data forged
+        repo = self.g.withLazy(True).get_repo("EnricoMi/test")
+        with self.captureRequests() as requests:
+            status, _, chunks = repo.get_release_asset(42).download_asset()
+            self.assertEqual(status, 200)
+            self.assertEqual(b"".join(chunks), b"release asset\n")
+        self.assertListKeyEqual(
+            requests,
+            lambda r: (r.url, "Authorization" in r.request_headers),
+            [
+                ("/repos/EnricoMi/test/releases/assets/42", True),
+                ("/repositories/638123443/releases/assets/42", True),
+                ("/github-production-release-asset/638123443/42", False),
+            ],
+        )
+
     def testSelfRedirectionWithQueryParameters(self):
         # replay data forged
         repo = self.g.withLazy(True).get_repo("EnricoMi/test")
