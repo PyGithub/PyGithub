@@ -559,3 +559,11 @@ class OrganizationInvitation(Framework.TestCase):
         # with the wrong ID.
         with self.assertRaises(AssertionError):
             self.org.cancel_invitation(self.invitation.inviter)
+
+    def testCancelDeprecatedInviteeAlias(self):
+        # The old invitee keyword keeps working as a deprecated alias.
+        with self.assertWarns(DeprecationWarning):
+            with self.assertRaises(AssertionError):
+                self.org.cancel_invitation(invitee=self.invitation.inviter)
+        with self.assertRaises(TypeError):
+            self.org.cancel_invitation(self.invitation, invitee=self.invitation)
