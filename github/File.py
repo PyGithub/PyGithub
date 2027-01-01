@@ -97,7 +97,7 @@ class File(NonCompletableGithubObject):
         return self._filename.value
 
     @property
-    def patch(self) -> str:
+    def patch(self) -> str | None:
         return self._patch.value
 
     @property
