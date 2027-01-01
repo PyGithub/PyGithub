@@ -182,6 +182,10 @@ class PaginatedListBase(Generic[T]):
         self.__pages.append(newPage)
         return newPage
 
+    @property
+    def _fetched_count(self) -> int:
+        return len(self.__elements)
+
     def _clear(self) -> None:
         self.__elements.clear()
         self.__pages.clear()
@@ -316,6 +320,7 @@ class PaginatedList(PaginatedListBase[T]):
 
         self._reversed = False
         self.__totalCount: int | None = None
+        self.__since_pagination = False
         self.__incomplete_results = None
         self._attributesTransformer = attributesTransformer
 
@@ -344,9 +349,18 @@ class PaginatedList(PaginatedListBase[T]):
             return element
         return self._attributesTransformer(element)
 
+    @staticmethod
+    def __uses_since(links: dict[str, str]) -> bool:
+        if "next" not in links or "last" in links:
+            return False
+        params = Requester.get_parameters_of_url(links["next"])
+        return "since" in params and "page" not in params
+
     def _fetchFirstElement(self) -> None:
         # fetches the first element only, updates __totalCount and __incomplete_results
         if self.is_rest:
+            if self.__since_pagination:
+                return
             params = self.__nextParams.copy()
             # set per_page = 1 so the totalCount is just the number of pages
             params.update({"per_page": 1})
@@ -364,6 +378,12 @@ class PaginatedList(PaginatedListBase[T]):
                 self.__totalCount = int(Requester.get_parameters_of_url(lastUrl)["page"][0])
             elif data and self.__total_count_item in data:
                 self.__totalCount = data[self.__total_count_item]
+            elif data and self.__uses_since(links):
+                # The one-item probe cannot tell us the total. Cache a normal
+                # first page instead, in case it contains the entire result.
+                if self._couldGrow():
+                    self._grow()
+                self.__since_pagination = True
             elif data:
                 if isinstance(data, dict):
                     data = data[self.__list_item]
@@ -388,10 +408,16 @@ class PaginatedList(PaginatedListBase[T]):
             self.__totalCount = pagination.get("totalCount")
 
     @property
-    def totalCount(self) -> int:
+    def totalCount(self) -> int | None:
+        """
+        Return the total number of items, or None while pages remain on a list
+        paginated by a ``since`` cursor without a last page.
+        """
         if self.__totalCount is None:
             self._fetchFirstElement()
-        return self.__totalCount  # type: ignore
+        if self.__since_pagination and not self._couldGrow():
+            return self._fetched_count
+        return self.__totalCount
 
     @property
     def incomplete_results(self) -> bool | None:
@@ -515,6 +541,8 @@ class PaginatedList(PaginatedListBase[T]):
                         self.__nextUrl = links["prev"]
                 elif "next" in links:
                     self.__nextUrl = links["next"]
+                    if self.__uses_since(links):
+                        self.__since_pagination = True
                 if "last" in links:
                     self.__lastUrl = links["last"]
             self.__nextParams = {}

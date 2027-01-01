@@ -641,6 +641,55 @@ class PaginatedList(Framework.TestCase):
                 if count == 75:
                     break
 
+    def testTotalCountSinceFitsInOnePage(self):
+        requester = mock.Mock(per_page=3)
+        repos = PaginatedListImpl(github.Repository.Repository, requester, "/repositories", {"since": 10})
+        request = requester.requestJsonAndCheck
+        request.side_effect = [
+            ({"link": '<https://api.github.com/repositories?since=11&per_page=1>; rel="next"'}, [{"id": 11}]),
+            ({}, [{"id": 11}, {"id": 13}]),
+        ]
+        self.assertEqual(repos.totalCount, 2)
+        self.assertEqual([repo.id for repo in repos], [11, 13])
+        self.assertEqual(
+            [call.kwargs["parameters"] for call in request.call_args_list],
+            [
+                {"since": 10, "per_page": 1},
+                {"since": 10, "per_page": 3},
+            ],
+        )
+
+    def testTotalCountSinceMultiplePages(self):
+        requester = mock.Mock(per_page=2)
+        repos = PaginatedListImpl(github.Repository.Repository, requester, "/repositories", {})
+        request = requester.requestJsonAndCheck
+        request.side_effect = [
+            ({"link": '<https://api.github.com/repositories?since=1&per_page=1>; rel="next"'}, [{"id": 1}]),
+            ({"link": '<https://api.github.com/repositories?since=3&per_page=2>; rel="next"'}, [{"id": 1}, {"id": 3}]),
+            ({}, [{"id": 7}]),
+        ]
+        self.assertIsNone(repos.totalCount)
+        self.assertEqual(repos[0].id, 1)
+        self.assertIsNone(repos.totalCount)
+        self.assertEqual(request.call_count, 2)
+        self.assertEqual([repo.id for repo in repos], [1, 3, 7])
+        self.assertEqual(repos.totalCount, 3)
+        self.assertEqual(request.call_count, 3)
+
+    def testTotalCountSinceAfterIteration(self):
+        requester = mock.Mock(per_page=2)
+        repos = PaginatedListImpl(github.Repository.Repository, requester, "/repositories", {})
+        request = requester.requestJsonAndCheck
+        request.side_effect = [
+            ({"link": '<https://api.github.com/repositories?since=11>; rel="next"'}, [{"id": 11}]),
+            ({}, [{"id": 13}]),
+        ]
+        self.assertEqual(repos[0].id, 11)
+        self.assertIsNone(repos.totalCount)
+        self.assertEqual([repo.id for repo in repos], [11, 13])
+        self.assertEqual(repos.totalCount, 2)
+        self.assertEqual(request.call_count, 2)
+
     def testTotalCountWithNoLastPage(self):
         # Fudged replay data, we don't need the data, only the headers
         repos = self.g.get_repos()

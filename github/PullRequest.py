@@ -868,7 +868,7 @@ class PullRequest(CompletableGithubObject):
         """
         if not force:
             remaining_pulls = self.head.repo.get_pulls(head=f"{self.head.repo.owner.login}:{self.head.ref}")
-            if remaining_pulls.totalCount > 0:
+            if remaining_pulls.totalCount != 0:
                 raise RuntimeError(
                     "This branch is referenced by open pull requests, set force=True to delete this branch."
                 )
