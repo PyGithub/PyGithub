@@ -39,6 +39,52 @@ Get organization by name
     >>> org.login
     u'PyGithub'
 
+List runner groups available to a repository
+--------------------------------------------
+
+Use the repository name without the owner. The group list and its membership
+lists are paginated. GitHub-hosted runners and self-hosted runners have
+different attributes.
+
+.. code-block:: python
+
+    >>> org = g.get_organization("sample")
+    >>> for group in org.get_self_hosted_runner_groups(visible_to_repository="app"):
+    ...     print(group.id, group.name, group.visibility)
+    ...     for runner in group.get_runners():
+    ...         print(runner.name, runner.busy)
+    ...     for hosted in group.get_hosted_runners():
+    ...         print(hosted.name, hosted.platform)
+
+Manage an organization's runner group
+--------------------------------------
+
+These operations change the organization's runner configuration and require
+write access. Use repository IDs and runner IDs for membership changes.
+
+.. code-block:: python
+
+    >>> app = org.get_repo("app")
+    >>> group = org.create_self_hosted_runner_group(
+    ...     "builders",
+    ...     visibility="selected",
+    ...     selected_repository_ids=[app.id],
+    ...     allows_public_repositories=False,
+    ... )
+    >>> group.add_runner(25)
+    >>> for repository in group.get_repositories():
+    ...     print(repository.full_name)
+    >>> group.edit(
+    ...     name=group.name,
+    ...     restricted_to_workflows=True,
+    ...     selected_workflows=["sample/app/.github/workflows/build.yml@refs/heads/main"],
+    ... )
+
+Use ``add_repository`` and ``remove_repository`` to change access for one
+repository. ``set_repositories`` replaces the entire selection. Likewise,
+``set_runners`` replaces all self-hosted runner assignments in the group.
+Passing an empty list to either replacement method clears that selection.
+
 Get enterprise consumed licenses by name
 ----------------------------------------
 
