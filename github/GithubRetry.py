@@ -89,8 +89,8 @@ class GithubRetry(Retry):
         # to determine if we really retry that 403
         if "status_forcelist" not in kwargs:
             kwargs["status_forcelist"] = set(range(500, 600)) | {403}
-        elif kwargs["status_forcelist"] is not None:
-            kwargs["status_forcelist"] = set(kwargs["status_forcelist"]) | {403}
+        else:
+            kwargs["status_forcelist"] = set(kwargs["status_forcelist"] or ()) | {403}
         kwargs["allowed_methods"] = kwargs.get("allowed_methods", Retry.DEFAULT_ALLOWED_METHODS.union({"GET", "POST"}))
         super().__init__(**kwargs)
 
