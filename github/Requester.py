@@ -1367,7 +1367,15 @@ class Requester:
                 verb == "GET" or verb == "HEAD"
             ):  # only for requests that are considered 'safe' in RFC 2616
                 time.sleep(Consts.PROCESSING_202_WAIT_TIME)
-                return self.__requestRaw(original_cnx, verb, url, requestHeaders, input, stream=stream)
+                return self.__requestRaw(
+                    original_cnx,
+                    verb,
+                    url,
+                    requestHeaders,
+                    input,
+                    stream=stream,
+                    follow_302_redirect=follow_302_redirect,
+                )
 
             if status == 301 and "location" in responseHeaders:
                 location = responseHeaders["location"]
