@@ -998,8 +998,9 @@ class Github:
         if is_defined(context):
             post_parameters["mode"] = "gfm"
             post_parameters["context"] = context._identity
-        status, headers, data = self.__requester.requestJson("POST", "/markdown", input=post_parameters)
-        return data
+        headers, data = self.__requester.requestJsonAndCheck("POST", "/markdown", input=post_parameters)
+        # the response is HTML rather than JSON, it is empty for an empty text
+        return data["data"] if data else ""
 
     def get_hook(self, name: str) -> HookDescription:
         """
