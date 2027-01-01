@@ -116,6 +116,7 @@ import github.Project
 import github.Repository
 import github.SelfHostedActionsRunner
 import github.SelfHostedActionsRunnerApplication
+import github.SelfHostedActionsRunnerGroup
 import github.SelfHostedActionsRunnerJitConfig
 import github.SelfHostedActionsRunnerToken
 import github.Team
@@ -162,6 +163,7 @@ if TYPE_CHECKING:
     from github.Repository import Repository
     from github.SelfHostedActionsRunner import SelfHostedActionsRunner
     from github.SelfHostedActionsRunnerApplication import SelfHostedActionsRunnerApplication
+    from github.SelfHostedActionsRunnerGroup import SelfHostedActionsRunnerGroup
     from github.SelfHostedActionsRunnerJitConfig import SelfHostedActionsRunnerJitConfig
     from github.SelfHostedActionsRunnerToken import SelfHostedActionsRunnerToken
     from github.Team import Team
@@ -2134,6 +2136,77 @@ class Organization(CompletableGithubObject):
             f"{self.url}/code-security/configurations/{id}/repositories",
             url_parameters,
             headers={"Accept": Consts.repoVisibilityPreview},
+        )
+
+    def get_self_hosted_runner_groups(
+        self, visible_to_repository: Opt[str] = NotSet
+    ) -> PaginatedList[SelfHostedActionsRunnerGroup]:
+        """
+        :calls: `GET /orgs/{org}/actions/runner-groups <https://docs.github.com/rest/actions/self-hosted-runner-groups#list-self-hosted-runner-groups-for-an-organization>`_
+        """
+        assert is_optional(visible_to_repository, str), visible_to_repository
+        parameters = NotSet.remove_unset_items({"visible_to_repository": visible_to_repository})
+        url = f"{self.url}/actions/runner-groups"
+
+        # Responses include links to members but no self link. Keep the
+        # organization URL, including any Enterprise Server API prefix.
+        return PaginatedList(
+            github.SelfHostedActionsRunnerGroup.SelfHostedActionsRunnerGroup,
+            self._requester,
+            url,
+            parameters,
+            list_item="runner_groups",
+            attributesTransformer=lambda group: {**group, "url": f"{url}/{group['id']}"},
+        )
+
+    def get_self_hosted_runner_group(self, runner_group_id: int) -> SelfHostedActionsRunnerGroup:
+        """
+        :calls: `GET /orgs/{org}/actions/runner-groups/{runner_group_id} <https://docs.github.com/rest/actions/self-hosted-runner-groups#get-a-self-hosted-runner-group-for-an-organization>`_
+        """
+        assert isinstance(runner_group_id, int), runner_group_id
+        return github.SelfHostedActionsRunnerGroup.SelfHostedActionsRunnerGroup(
+            self._requester, url=f"{self.url}/actions/runner-groups/{runner_group_id}"
+        )
+
+    def create_self_hosted_runner_group(
+        self,
+        name: str,
+        visibility: Opt[str] = NotSet,
+        selected_repository_ids: Opt[list[int]] = NotSet,
+        runners: Opt[list[int]] = NotSet,
+        allows_public_repositories: Opt[bool] = NotSet,
+        restricted_to_workflows: Opt[bool] = NotSet,
+        selected_workflows: Opt[list[str]] = NotSet,
+        network_configuration_id: Opt[str] = NotSet,
+    ) -> SelfHostedActionsRunnerGroup:
+        """
+        :calls: `POST /orgs/{org}/actions/runner-groups <https://docs.github.com/rest/actions/self-hosted-runner-groups#create-a-self-hosted-runner-group-for-an-organization>`_
+        """
+        assert isinstance(name, str), name
+        assert is_optional(visibility, str), visibility
+        assert is_optional_list(selected_repository_ids, int), selected_repository_ids
+        assert is_optional_list(runners, int), runners
+        assert is_optional(allows_public_repositories, bool), allows_public_repositories
+        assert is_optional(restricted_to_workflows, bool), restricted_to_workflows
+        assert is_optional_list(selected_workflows, str), selected_workflows
+        assert is_optional(network_configuration_id, str), network_configuration_id
+
+        params = NotSet.remove_unset_items(
+            {
+                "name": name,
+                "visibility": visibility,
+                "selected_repository_ids": selected_repository_ids,
+                "runners": runners,
+                "allows_public_repositories": allows_public_repositories,
+                "restricted_to_workflows": restricted_to_workflows,
+                "selected_workflows": selected_workflows,
+                "network_configuration_id": network_configuration_id,
+            }
+        )
+        url = f"{self.url}/actions/runner-groups"
+        headers, data = self._requester.requestJsonAndCheck("POST", url, input=params)
+        return github.SelfHostedActionsRunnerGroup.SelfHostedActionsRunnerGroup(
+            self._requester, headers, data, completed=True, url=f"{url}/{data['id']}"
         )
 
     def get_self_hosted_runners(self, name: Opt[str] = NotSet) -> PaginatedList[SelfHostedActionsRunner]:
