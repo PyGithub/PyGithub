@@ -2769,6 +2769,11 @@ class Repository(CompletableGithubObject):
         """
         return PaginatedList(github.Autolink.Autolink, self._requester, f"{self.url}/autolinks", None)
 
+    def _makeCommitOfContents(self, headers: dict[str, Any], attributes: dict[str, Any]) -> Commit:
+        # writing a file returns a git commit, its url is /git/commits/{sha} and it has fewer attributes than a Commit
+        url = f"{self.url}/commits/{attributes['sha']}"
+        return github.Commit.Commit(self._requester, headers, {**attributes, "url": url}, completed=False)
+
     def create_file(
         self,
         path: str,
@@ -2823,7 +2828,7 @@ class Repository(CompletableGithubObject):
 
         return {
             "content": github.ContentFile.ContentFile(self._requester, headers, data["content"], completed=False),
-            "commit": github.Commit.Commit(self._requester, headers, data["commit"], completed=True),
+            "commit": self._makeCommitOfContents(headers, data["commit"]),
         }
 
     def get_repository_advisories(
@@ -2975,7 +2980,7 @@ class Repository(CompletableGithubObject):
         )
 
         return {
-            "commit": github.Commit.Commit(self._requester, headers, data["commit"], completed=True),
+            "commit": self._makeCommitOfContents(headers, data["commit"]),
             "content": github.ContentFile.ContentFile(self._requester, headers, data["content"], completed=False),
         }
 
@@ -3026,7 +3031,7 @@ class Repository(CompletableGithubObject):
         )
 
         return {
-            "commit": github.Commit.Commit(self._requester, headers, data["commit"], completed=True),
+            "commit": self._makeCommitOfContents(headers, data["commit"]),
             "content": NotSet,
         }
 
@@ -4066,7 +4071,7 @@ class Repository(CompletableGithubObject):
         if data is None:
             return None
         else:
-            return github.Commit.Commit(self._requester, headers, data, completed=True)
+            return github.Commit.Commit(self._requester, headers, data, completed=False)
 
     def merge_upstream(self, branch: str) -> MergedUpstream:
         """

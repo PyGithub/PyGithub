@@ -1830,6 +1830,15 @@ class Repository(Framework.TestCase):
         discussions = repo.get_discussions("number title", states=["CLOSED"])
         self.assertListEqual([d.number for d in discussions], [2938, 2495, 2559, 2104, 2539, 2480])
 
+    def assertCommitOfContents(self, commit):
+        # the response has the url of a git commit (/git/commits/{sha}) and neither files nor stats
+        self.assertEqual(commit.sha, "7638417db6d59f3c431d3e1f261cc637155684cd")
+        self.assertEqual(
+            commit.url,
+            "https://api.github.com/repos/PyGithub/PyGithub/commits/7638417db6d59f3c431d3e1f261cc637155684cd",
+        )
+        self.assertFalse(commit.completed)
+
     def testCreateFile(self):
         newFile = "doc/testCreateUpdateDeleteFile.md"
         content = b"Hello world"
@@ -1844,12 +1853,13 @@ class Repository(Framework.TestCase):
             author=author,
         )
         self.assertEqual(result["commit"].repository.full_name, "PyGithub/PyGithub")
+        self.assertCommitOfContents(result["commit"])
 
     def testUpdateFile(self):
         updateFile = "doc/testCreateUpdateDeleteFile.md"
         content = "Hello World"
         sha = self.repo.get_contents(updateFile).sha
-        self.repo.update_file(
+        result = self.repo.update_file(
             path=updateFile,
             message="Update file for testUpdateFile",
             content=content,
@@ -1858,16 +1868,18 @@ class Repository(Framework.TestCase):
             committer=github.InputGitAuthor("Enix Yu", "enix223@163.com", "2016-01-15T16:13:30+12:00"),
             author=github.InputGitAuthor("Enix Yu", "enix223@163.com", "2016-01-15T16:13:30+12:00"),
         )
+        self.assertCommitOfContents(result["commit"])
 
     def testDeleteFile(self):
         deleteFile = "doc/testCreateUpdateDeleteFile.md"
         sha = self.repo.get_contents(deleteFile).sha
-        self.repo.delete_file(
+        result = self.repo.delete_file(
             path=deleteFile,
             message="Delete file for testDeleteFile",
             sha=sha,
             branch="master",
         )
+        self.assertCommitOfContents(result["commit"])
 
     def testGetArchiveLink(self):
         self.assertEqual(
@@ -1900,6 +1912,7 @@ class Repository(Framework.TestCase):
 
     def testMergeWithoutMessage(self):
         commit = self.repo.merge("branchForBase", "branchForHead")
+        self.assertFalse(commit.completed)
         self.assertEqual(commit.commit.message, "Merge branchForHead into branchForBase")
 
     def testMergeWithMessage(self):
