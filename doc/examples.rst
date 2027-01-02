@@ -13,4 +13,5 @@ Examples
   examples/PullRequest
   examples/Issue
   examples/Milestone
+  examples/Release
   examples/Webhook
